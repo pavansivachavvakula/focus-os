@@ -1,0 +1,542 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  formatExamCountdown,
+  formatHeaderDate,
+  formatShortLocalDate,
+  getDaysUntilLocalDate,
+  getExamUrgency,
+  getLocalDateKey,
+  parseLocalDate,
+} from '../date';
+import {
+  completeCurrentPhase,
+  formatClock,
+  getDurationMs,
+  getLiveRemainingMs,
+  pauseTimer,
+  reconcileOnLoad,
+  resetTimer,
+  startTimer,
+  switchMode,
+  syncMidnight,
+} from '../pomodoro';
+import {
+  DEFAULT_POMODORO_CONFIG,
+  STORAGE_KEY,
+  createDefaultState,
+  createExampleState,
+  loadState,
+  saveState,
+} from '../storage';
+import { focusReducer } from '../../store/useFocusStore';
+
+function createMemoryStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    clear() {
+      map.clear();
+    },
+    getItem(key: string) {
+      return map.get(key) ?? null;
+    },
+    key(index: number) {
+      return Array.from(map.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      map.delete(key);
+    },
+    setItem(key: string, value: string) {
+      map.set(key, String(value));
+    },
+  };
+}
+
+let storage: Storage;
+
+beforeEach(() => {
+  storage = createMemoryStorage();
+  vi.stubGlobal('localStorage', storage);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('date helpers', () => {
+  it('formats local date keys without UTC conversion', () => {
+    const lateNight = new Date(2026, 11, 26, 23, 59, 59);
+    expect(getLocalDateKey(lateNight)).toBe('2026-12-26');
+    const earlyMorning = new Date(2027, 0, 1, 0, 1, 0);
+    expect(getLocalDateKey(earlyMorning)).toBe('2027-01-01');
+  });
+
+  it('strictly validates YYYY-MM-DD dates with calendar round-trip', () => {
+    expect(parseLocalDate('2026-12-26')).toEqual({ year: 2026, month: 12, day: 26 });
+    expect(parseLocalDate('2024-02-29')).toEqual({ year: 2024, month: 2, day: 29 });
+    expect(parseLocalDate('2026-02-29')).toBeNull();
+    expect(parseLocalDate('2026-02-30')).toBeNull();
+    expect(parseLocalDate('2026-13-01')).toBeNull();
+    expect(parseLocalDate('2026-00-10')).toBeNull();
+    expect(parseLocalDate('2026-12-00')).toBeNull();
+    expect(parseLocalDate('26-12-26')).toBeNull();
+    expect(parseLocalDate('2026-12-26T00:00:00Z')).toBeNull();
+  });
+
+  it('computes local-midnight day deltas accurately across DST, leap day, and year boundary', () => {
+    const base = new Date(2026, 11, 26, 23, 30, 0);
+    expect(getDaysUntilLocalDate('2026-12-26', base)).toBe(0);
+    expect(getDaysUntilLocalDate('2026-12-27', base)).toBe(1);
+    expect(getDaysUntilLocalDate('2026-12-29', base)).toBe(3);
+    expect(getDaysUntilLocalDate('2027-01-02', base)).toBe(7);
+    expect(getDaysUntilLocalDate('2026-12-25', base)).toBe(-1);
+    expect(getDaysUntilLocalDate('2026-02-30', base)).toBeNull();
+
+    // Leap day delta
+    const feb28Leap = new Date(2024, 1, 28, 12, 0, 0);
+    expect(getDaysUntilLocalDate('2024-02-29', feb28Leap)).toBe(1);
+    expect(getDaysUntilLocalDate('2024-03-01', feb28Leap)).toBe(2);
+
+    // DST transition window (spring forward in US)
+    const beforeDst = new Date(2026, 2, 7, 23, 45, 0);
+    expect(getDaysUntilLocalDate('2026-03-09', beforeDst)).toBe(2);
+
+    // Fall back window
+    const beforeFallBack = new Date(2026, 10, 1, 0, 30, 0);
+    expect(getDaysUntilLocalDate('2026-11-02', beforeFallBack)).toBe(1);
+  });
+
+  it('formats short dates, header dates, urgency, and countdown labels', () => {
+    const now = new Date(2026, 11, 26, 10, 0, 0);
+    expect(formatShortLocalDate('2026-12-29', now)).toBe('Dec 29');
+    expect(formatShortLocalDate('2027-01-14', now)).toBe('Jan 14, 2027');
+    expect(formatShortLocalDate('invalid', now)).toBe('invalid');
+    expect(formatHeaderDate(now)).toBe('Sat, Dec 26');
+
+    expect(getExamUrgency(-1)).toBe('passed');
+    expect(getExamUrgency(0)).toBe('urgent');
+    expect(getExamUrgency(3)).toBe('urgent');
+    expect(getExamUrgency(4)).toBe('soon');
+    expect(getExamUrgency(7)).toBe('soon');
+    expect(getExamUrgency(8)).toBe('upcoming');
+
+    expect(formatExamCountdown(-2)).toBe('Passed');
+    expect(formatExamCountdown(0)).toBe('Today');
+    expect(formatExamCountdown(5)).toBe('5d left');
+  });
+});
+
+describe('pomodoro engine', () => {
+  const baseDate = new Date(2026, 11, 26, 10, 0, 0);
+  const t0 = baseDate.getTime();
+
+  it('formats clocks with ceiling rounding and supports >= 60 minutes', () => {
+    expect(formatClock(25 * 60_000)).toBe('25:00');
+    expect(formatClock(25 * 60_000 - 1)).toBe('25:00');
+    expect(formatClock(25 * 60_000 - 1000)).toBe('24:59');
+    expect(formatClock(1)).toBe('00:01');
+    expect(formatClock(0)).toBe('00:00');
+    expect(formatClock(-500)).toBe('00:00');
+    expect(formatClock(120 * 60_000)).toBe('120:00');
+  });
+
+  it('tracks live remaining time without drift across a 12-minute tab sleep jump', () => {
+    const idle = createDefaultState(baseDate).pomodoroSession;
+    const running = startTimer(idle, t0);
+    expect(running.status).toBe('running');
+    expect(running.targetEndTime).toBe(t0 + 25 * 60_000);
+
+    const afterSleep = t0 + 12 * 60_000;
+    expect(getLiveRemainingMs(running, afterSleep)).toBe(13 * 60_000);
+
+    const paused = pauseTimer(running, afterSleep);
+    expect(paused.status).toBe('paused');
+    expect(paused.targetEndTime).toBeNull();
+    expect(paused.remainingMs).toBe(13 * 60_000);
+
+    const resumed = startTimer(paused, afterSleep + 5 * 60_000);
+    expect(resumed.status).toBe('running');
+    expect(resumed.targetEndTime).toBe(afterSleep + 5 * 60_000 + 13 * 60_000);
+
+    const switched = switchMode(resumed, 'short_break', DEFAULT_POMODORO_CONFIG);
+    expect(switched.mode).toBe('short_break');
+    expect(switched.status).toBe('idle');
+    expect(switched.remainingMs).toBe(getDurationMs('short_break', DEFAULT_POMODORO_CONFIG));
+
+    const reset = resetTimer(resumed, DEFAULT_POMODORO_CONFIG);
+    expect(reset.status).toBe('idle');
+    expect(reset.remainingMs).toBe(25 * 60_000);
+  });
+
+  it('follows the 4-session Long Break cycle and handles autoStartBreaks vs skip', () => {
+    const config = { ...DEFAULT_POMODORO_CONFIG, autoStartBreaks: true };
+    let session = createDefaultState(baseDate).pomodoroSession;
+
+    // Focus 1 -> short_break (auto-started), cycleCount 1, completedToday 1
+    session = completeCurrentPhase(session, config, t0, false);
+    expect(session.mode).toBe('short_break');
+    expect(session.status).toBe('running');
+    expect(session.targetEndTime).toBe(t0 + 5 * 60_000);
+    expect(session.cycleCount).toBe(1);
+    expect(session.completedToday).toBe(1);
+
+    // Break -> focus (always idle)
+    session = completeCurrentPhase(session, config, t0 + 5 * 60_000, false);
+    expect(session.mode).toBe('focus');
+    expect(session.status).toBe('idle');
+    expect(session.targetEndTime).toBeNull();
+
+    // Focus 2 (skipped) -> short_break (NOT auto-started), completedToday unchanged
+    session = completeCurrentPhase(session, config, t0 + 6 * 60_000, true);
+    expect(session.mode).toBe('short_break');
+    expect(session.status).toBe('idle');
+    expect(session.targetEndTime).toBeNull();
+    expect(session.cycleCount).toBe(2);
+    expect(session.completedToday).toBe(1);
+
+    // Back to focus -> complete Focus 3 -> short_break
+    session = completeCurrentPhase(session, config, t0 + 7 * 60_000, false);
+    session = completeCurrentPhase(session, config, t0 + 8 * 60_000, false);
+    expect(session.mode).toBe('short_break');
+    expect(session.cycleCount).toBe(3);
+    expect(session.completedToday).toBe(2);
+
+    // Back to focus -> complete 4th Focus -> long_break, cycleCount reset to 0
+    session = completeCurrentPhase(session, config, t0 + 9 * 60_000, false);
+    session = completeCurrentPhase(session, config, t0 + 10 * 60_000, false);
+    expect(session.mode).toBe('long_break');
+    expect(session.status).toBe('running');
+    expect(session.remainingMs).toBe(15 * 60_000);
+    expect(session.cycleCount).toBe(0);
+    expect(session.completedToday).toBe(3);
+  });
+
+  it('resets completedToday on midnight rollover and catches up on reload without auto-starting', () => {
+    const config = { ...DEFAULT_POMODORO_CONFIG, autoStartBreaks: true };
+    const yesterday = new Date(2026, 11, 25, 22, 0, 0);
+    const today = new Date(2026, 11, 26, 8, 0, 0);
+
+    const rolled = syncMidnight(
+      {
+        mode: 'focus',
+        status: 'idle',
+        remainingMs: 25 * 60_000,
+        targetEndTime: null,
+        cycleCount: 2,
+        completedToday: 5,
+        lastSessionDate: getLocalDateKey(yesterday),
+      },
+      today.getTime(),
+    );
+    expect(rolled.completedToday).toBe(0);
+    expect(rolled.lastSessionDate).toBe('2026-12-26');
+    expect(rolled.cycleCount).toBe(2);
+
+    // Focus elapsed earlier today while tab was closed: credits +1, forces idle
+    const earlierToday = new Date(2026, 11, 26, 7, 0, 0).getTime();
+    const caughtUpSameDay = reconcileOnLoad(
+      {
+        mode: 'focus',
+        status: 'running',
+        remainingMs: 25 * 60_000,
+        targetEndTime: earlierToday + 25 * 60_000,
+        cycleCount: 0,
+        completedToday: 1,
+        lastSessionDate: '2026-12-26',
+      },
+      config,
+      today.getTime(),
+    );
+    expect(caughtUpSameDay.mode).toBe('short_break');
+    expect(caughtUpSameDay.status).toBe('idle');
+    expect(caughtUpSameDay.targetEndTime).toBeNull();
+    expect(caughtUpSameDay.completedToday).toBe(2);
+    expect(caughtUpSameDay.cycleCount).toBe(1);
+
+    // Focus elapsed yesterday while tab was closed: resets completedToday to 0, forces idle
+    const caughtUpPrevDay = reconcileOnLoad(
+      {
+        mode: 'focus',
+        status: 'running',
+        remainingMs: 25 * 60_000,
+        targetEndTime: yesterday.getTime() + 25 * 60_000,
+        cycleCount: 1,
+        completedToday: 4,
+        lastSessionDate: '2026-12-25',
+      },
+      config,
+      today.getTime(),
+    );
+    expect(caughtUpPrevDay.mode).toBe('short_break');
+    expect(caughtUpPrevDay.status).toBe('idle');
+    expect(caughtUpPrevDay.targetEndTime).toBeNull();
+    expect(caughtUpPrevDay.completedToday).toBe(0);
+    expect(caughtUpPrevDay.lastSessionDate).toBe('2026-12-26');
+
+    // Still-running timer updates remainingMs cleanly
+    const active = reconcileOnLoad(
+      {
+        mode: 'focus',
+        status: 'running',
+        remainingMs: 25 * 60_000,
+        targetEndTime: today.getTime() + 10 * 60_000,
+        cycleCount: 0,
+        completedToday: 0,
+        lastSessionDate: '2026-12-26',
+      },
+      config,
+      today.getTime(),
+    );
+    expect(active.status).toBe('running');
+    expect(active.remainingMs).toBe(10 * 60_000);
+  });
+});
+
+describe('storage validation and persistence', () => {
+  const now = new Date(2026, 11, 26, 12, 0, 0);
+
+  it('falls back safely on corrupted JSON, primitives, wrong version, and partial objects', () => {
+    const cases = ['{broken', 'null', '42', '"hello"', '[]', JSON.stringify({ version: 2 })];
+    for (const raw of cases) {
+      storage.setItem(STORAGE_KEY, raw);
+      const loaded = loadState(now.getTime());
+      expect(loaded).toEqual(createDefaultState(now));
+    }
+
+    storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1 }));
+    expect(loadState(now.getTime())).toEqual(createDefaultState(now));
+  });
+
+  it('clamps values, strips invalid enums/dates/items, and clears invalid pinnedTaskId', () => {
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        theme: 'neon',
+        pinnedTaskId: 't-done',
+        pomodoroConfig: {
+          focusMin: 999,
+          shortBreakMin: 0,
+          longBreakMin: Number.NaN,
+          autoStartBreaks: 'yes',
+          soundEnabled: false,
+        },
+        tasks: [
+          { id: 't-valid', title: '  Keep me  ', priority: 'high', completed: false, createdAt: 10 },
+          { id: 't-done', title: 'Already done', priority: 'low', completed: true, createdAt: 20 },
+          { id: 't-bad-prio', title: 'Bad enum', priority: 'urgent', completed: false },
+          { id: '', title: 'Empty id', priority: 'low', completed: false },
+          null,
+        ],
+        exams: [
+          { id: 'e-ok', subject: 'Math', date: '2026-12-30', notes: '  Ch 1  ', archived: false },
+          { id: 'e-bad-date', subject: 'Bad', date: '2026-02-30', archived: false },
+          { id: 'e-blank', subject: '   ', date: '2026-12-30', archived: false },
+        ],
+        goals: [
+          {
+            id: 'g-ok',
+            title: 'Goal A',
+            status: 'active',
+            progress: 145,
+            targetDate: '2026-02-30',
+          },
+          { id: 'g-low', title: 'Goal B', status: 'up_next', progress: -12 },
+          { id: 'g-bad-status', title: 'Bad', status: 'archived', progress: 50 },
+        ],
+        pomodoroSession: {
+          mode: 'bogus',
+          status: 'running',
+          remainingMs: -100,
+          targetEndTime: null,
+          cycleCount: 9,
+          completedToday: -3,
+          lastSessionDate: 'bad-date',
+        },
+      }),
+    );
+
+    const loaded = loadState(now.getTime());
+    expect(loaded.theme).toBe('dark');
+    expect(loaded.pinnedTaskId).toBeNull();
+    expect(loaded.pomodoroConfig).toEqual({
+      focusMin: 120,
+      shortBreakMin: 1,
+      longBreakMin: 15,
+      autoStartBreaks: false,
+      soundEnabled: false,
+    });
+    expect(loaded.tasks.map((t) => t.id)).toEqual(['t-valid', 't-done']);
+    expect(loaded.tasks[0]?.title).toBe('Keep me');
+    expect(loaded.exams).toEqual([
+      { id: 'e-ok', subject: 'Math', date: '2026-12-30', notes: 'Ch 1', archived: false },
+    ]);
+    expect(loaded.goals).toEqual([
+      { id: 'g-ok', title: 'Goal A', status: 'active', progress: 100 },
+      { id: 'g-low', title: 'Goal B', status: 'up_next', progress: 0 },
+    ]);
+    expect(loaded.pomodoroSession).toEqual({
+      mode: 'focus',
+      status: 'idle',
+      remainingMs: 120 * 60_000,
+      targetEndTime: null,
+      cycleCount: 3,
+      completedToday: 0,
+      lastSessionDate: '2026-12-26',
+    });
+  });
+
+  it('round-trips createExampleState cleanly through saveState and loadState', () => {
+    const example = createExampleState(now);
+    expect(example.tasks).toHaveLength(5);
+    expect(example.tasks.filter((t) => t.completed)).toHaveLength(1);
+    expect(example.pinnedTaskId).not.toBeNull();
+    expect(example.exams.map((e) => getDaysUntilLocalDate(e.date, now))).toEqual([
+      1, 3, 5, 14, -2,
+    ]);
+    expect(new Set(example.goals.map((g) => g.status))).toEqual(
+      new Set(['active', 'up_next', 'completed']),
+    );
+
+    expect(saveState(example)).toBe(true);
+    const reloaded = loadState(now.getTime());
+    expect(reloaded).toEqual(example);
+  });
+
+  it('returns false without throwing when localStorage.setItem fails', () => {
+    vi.stubGlobal('localStorage', {
+      ...storage,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    });
+    expect(saveState(createDefaultState(now))).toBe(false);
+  });
+});
+
+describe('focusReducer invariants', () => {
+  const now = new Date(2026, 11, 26, 12, 0, 0);
+
+  it('clears pinnedTaskId when pinned task is completed, deleted, or cleared', () => {
+    let state = createDefaultState(now);
+    state = focusReducer(state, {
+      type: 'ADD_TASK',
+      id: 't1',
+      title: 'Deep work',
+      priority: 'high',
+      createdAt: now.getTime(),
+    });
+    state = focusReducer(state, { type: 'PIN_TASK', id: 't1' });
+    expect(state.pinnedTaskId).toBe('t1');
+
+    // Completing clears pin
+    const completed = focusReducer(state, { type: 'TOGGLE_TASK', id: 't1' });
+    expect(completed.pinnedTaskId).toBeNull();
+
+    // Cannot pin completed or missing task
+    expect(focusReducer(completed, { type: 'PIN_TASK', id: 't1' }).pinnedTaskId).toBeNull();
+    expect(focusReducer(state, { type: 'PIN_TASK', id: 'missing' }).pinnedTaskId).toBe('t1');
+
+    // Deleting clears pin
+    const deleted = focusReducer(state, { type: 'DELETE_TASK', id: 't1' });
+    expect(deleted.pinnedTaskId).toBeNull();
+  });
+
+  it('updates idle remainingMs on config change and clamps durations', () => {
+    let state = createDefaultState(now);
+    state = focusReducer(state, { type: 'UPDATE_POMODORO_CONFIG', patch: { focusMin: 400 } });
+    expect(state.pomodoroConfig.focusMin).toBe(120);
+    expect(state.pomodoroSession.remainingMs).toBe(120 * 60_000);
+
+    state = focusReducer(state, { type: 'START_POMODORO', now: now.getTime() });
+    state = focusReducer(state, { type: 'UPDATE_POMODORO_CONFIG', patch: { focusMin: 30 } });
+    expect(state.pomodoroConfig.focusMin).toBe(30);
+    expect(state.pomodoroSession.remainingMs).toBe(120 * 60_000);
+  });
+
+  it('handles goal completion timestamp and progress invariants', () => {
+    let state = createDefaultState(now);
+    state = focusReducer(state, {
+      type: 'ADD_GOAL',
+      id: 'g1',
+      title: 'Ship Focus OS',
+      status: 'active',
+      now: now.getTime(),
+    });
+    state = focusReducer(state, { type: 'SET_GOAL_PROGRESS', id: 'g1', progress: 150 });
+    expect(state.goals[0]?.progress).toBe(100);
+
+    state = focusReducer(state, { type: 'SET_GOAL_PROGRESS', id: 'g1', progress: 45 });
+    const done = focusReducer(state, {
+      type: 'SET_GOAL_STATUS',
+      id: 'g1',
+      status: 'completed',
+      now: now.getTime() + 1000,
+    });
+    expect(done.goals[0]?.progress).toBe(100);
+    expect(done.goals[0]?.completedAt).toBe(now.getTime() + 1000);
+
+    const reopened = focusReducer(done, {
+      type: 'SET_GOAL_STATUS',
+      id: 'g1',
+      status: 'active',
+    });
+    expect(reopened.goals[0]?.status).toBe('active');
+    expect(reopened.goals[0]?.completedAt).toBeUndefined();
+  });
+
+  it('updates task priority while preserving pinnedTaskId and ignores unknown ids', () => {
+    let state = createDefaultState(now);
+    state = focusReducer(state, {
+      type: 'ADD_TASK',
+      id: 't1',
+      title: 'Deep work',
+      priority: 'high',
+      createdAt: now.getTime(),
+    });
+    state = focusReducer(state, { type: 'PIN_TASK', id: 't1' });
+
+    const moved = focusReducer(state, { type: 'UPDATE_TASK_PRIORITY', id: 't1', priority: 'low' });
+    expect(moved.tasks[0]?.priority).toBe('low');
+    expect(moved.pinnedTaskId).toBe('t1');
+
+    const ignored = focusReducer(moved, {
+      type: 'UPDATE_TASK_PRIORITY',
+      id: 'missing',
+      priority: 'medium',
+    });
+    expect(ignored).toBe(moved);
+  });
+
+  it('switches workspaceStyle with native theme polarity and preserves style on example load', () => {
+    let state = createDefaultState(now);
+    expect(state.workspaceStyle).toBe('departure');
+    expect(state.theme).toBe('dark');
+
+    state = focusReducer(state, { type: 'SET_WORKSPACE_STYLE', style: 'klein' });
+    expect(state.workspaceStyle).toBe('klein');
+    expect(state.theme).toBe('light');
+
+    state = focusReducer(state, { type: 'TOGGLE_THEME' });
+    expect(state.workspaceStyle).toBe('klein');
+    expect(state.theme).toBe('dark');
+
+    state = focusReducer(state, { type: 'LOAD_EXAMPLE_DATA', now: now.getTime() });
+    expect(state.workspaceStyle).toBe('klein');
+    expect(state.theme).toBe('dark');
+
+    state = focusReducer(state, { type: 'SET_WORKSPACE_STYLE', style: 'departure' });
+    expect(state.workspaceStyle).toBe('departure');
+    expect(state.theme).toBe('dark');
+  });
+
+  it('preserves active theme when loading example data', () => {
+    let state = createDefaultState(now);
+    state = focusReducer(state, { type: 'SET_THEME', theme: 'light' });
+    state = focusReducer(state, { type: 'LOAD_EXAMPLE_DATA', now: now.getTime() });
+    expect(state.theme).toBe('light');
+    expect(state.tasks).toHaveLength(5);
+  });
+});

@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T07:05:00.000Z",
+  "title": "Design System: Focus OS",
+  "extensions": {
+    "colorMeta": {
+      "signal-yellow": {
+        "role": "primary",
+        "displayName": "Signal Yellow",
+        "canonical": "#FACC15",
+        "tonalRamp": ["#3f3305", "#655108", "#8c700b", "#b8930f", "#e0b312", "#facc15", "#fde047", "#fef9c3"]
+      },
+      "klein-blue": {
+        "role": "primary",
+        "displayName": "International Klein Blue",
+        "canonical": "#1D4ED8",
+        "tonalRamp": ["#0c1d4f", "#122c7a", "#173aa5", "#1d4ed8", "#3b6be6", "#608bf0", "#93b2f6", "#dbeafe"]
+      },
+      "departure-canvas": {
+        "role": "neutral",
+        "displayName": "Departure Charcoal",
+        "canonical": "#0F1115",
+        "tonalRamp": ["#0b0d10", "#0f1115", "#171a21", "#202530", "#2f3645", "#5a6375", "#9aa3b2", "#f4f5f7"]
+      },
+      "klein-canvas": {
+        "role": "neutral",
+        "displayName": "Klein Drafting Paper",
+        "canonical": "#F9FAFC",
+        "tonalRamp": ["#0a0b0e", "#2b3340", "#475569", "#64748b", "#94a3b8", "#cbd5e1", "#e3eaf6", "#f9fafc"]
+      }
+    },
+    "typographyMeta": {
+      "timer-departure": { "displayName": "Departure Timer", "purpose": "Compact countdown in Column 1." },
+      "timer-klein": { "displayName": "Klein Timer", "purpose": "Monumental countdown in right Focus Rail." },
+      "banner-headline": { "displayName": "Deadline Headline", "purpose": "Next imminent exam in Departure yellow band." }
+    },
+    "shadows": [
+      { "name": "popover", "value": "0 12px 28px -8px rgba(0, 0, 0, 0.35)", "purpose": "Floating timer settings popover only." }
+    ],
+    "motion": [
+      { "name": "focusEase", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Decelerated panel and row transitions." },
+      { "name": "snapPop", "value": "cubic-bezier(0.34, 1.56, 0.64, 1)", "purpose": "Flip sliding pills and milestone detents." }
+    ],
+    "breakpoints": [
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Departure Deadline Band",
+      "kind": "custom",
+      "refersTo": "departure-band",
+      "description": "Full-width yellow urgency band showcasing the next imminent exam.",
+      "html": "<div class=\"ds-band\"><span>Operating Systems Midterm — 1d left</span><span class=\"ds-pill\">Quiz · 3d left</span></div>",
+      "css": ".ds-band { display: flex; justify-content: space-between; align-items: center; background: #FACC15; color: #0B0D10; padding: 10px 20px; font-weight: 700; } .ds-pill { background: #0B0D10; color: #F4F5F7; border-radius: 9999px; height: 28px; padding: 0 12px; display: inline-flex; align-items: center; font-size: 11.5px; font-family: monospace; }"
+    },
+    {
+      "name": "Departure Primary Button",
+      "kind": "button",
+      "refersTo": "button-departure-primary",
+      "description": "High-contrast yellow Start trigger on dark graphite.",
+      "html": "<button class=\"ds-btn-dep\">Start</button>",
+      "css": ".ds-btn-dep { background: #FACC15; color: #0B0D10; border: 0; border-radius: 7px; height: 32px; padding: 0 14px; font-weight: 600; font-size: 12px; transition: background 150ms, transform 140ms; } .ds-btn-dep:hover { background: #EAB308; } .ds-btn-dep:active { transform: scale(0.97); }"
+    },
+    {
+      "name": "Klein Rail Primary Button",
+      "kind": "button",
+      "refersTo": "button-klein-rail-primary",
+      "description": "Crisp white Start button inside the #1D4ED8 right Focus Rail.",
+      "html": "<button class=\"ds-btn-klein\">Start</button>",
+      "css": ".ds-btn-klein { background: #FFFFFF; color: #1D4ED8; border: 0; border-radius: 4px; height: 40px; padding: 0 20px; font-weight: 600; font-size: 13px; transition: opacity 150ms, transform 140ms; } .ds-btn-klein:hover { opacity: 0.92; } .ds-btn-klein:active { transform: scale(0.97); }"
+    },
+    {
+      "name": "Goal Milestone (Departure)",
+      "kind": "chip",
+      "refersTo": "milestone-active-departure",
+      "description": "Active discrete milestone button in Departure Board.",
+      "html": "<button class=\"ds-ms-dep\">50%</button>",
+      "css": ".ds-ms-dep { background: #FACC15; color: #0B0D10; border: 1px solid #FACC15; border-radius: 7px; height: 28px; padding: 0 12px; font-family: monospace; font-size: 11px; font-weight: 600; }"
+    },
+    {
+      "name": "Goal Milestone (Klein Grid)",
+      "kind": "chip",
+      "refersTo": "milestone-active-klein",
+      "description": "Active discrete milestone button in Klein Grid.",
+      "html": "<button class=\"ds-ms-klein\">50%</button>",
+      "css": ".ds-ms-klein { background: #1D4ED8; color: #FFFFFF; border: 1px solid #1D4ED8; border-radius: 4px; height: 28px; padding: 0 12px; font-family: monospace; font-size: 11px; font-weight: 600; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Two Precision Instruments, One State",
+    "overview": "Focus OS deliberately replaces generic dark-indigo SaaS dashboards with two switchable, fully committed architectural worlds that share the exact same live Pomodoro timer, priority-categorized tasks, timezone-safe exam countdowns, and discrete goal milestones.",
+    "keyCharacteristics": [
+      "1-click workspace switcher (Departure <-> Klein Grid) persisted in focus_os_state_v1.",
+      "Semantic colors (red, amber, emerald) reserved strictly for exam urgency and task priority categories.",
+      "Tabular monospace numerals (JetBrains Mono Variable) on every timer, date, count, countdown badge, and milestone.",
+      "Tactile GSAP choreography gated by prefers-reduced-motion."
+    ],
+    "rules": [
+      { "name": "The Structural Color Rule", "body": "In Departure Board, saturated yellow owns the urgency band and primary action only. In Klein Grid, saturated blue owns the right-hand Focus Rail and primary actions only. Semantic hues never decorate static chrome.", "section": "colors" },
+      { "name": "The Inverted Polarity Rule", "body": "Switching to Departure lands in dark mode (#0F1115); switching to Klein Grid lands in light mode (#F9FAFC). Both remain freely invertible via the header Sun/Moon toggle.", "section": "colors" }
+    ],
+    "dos": [
+      "Do keep font-mono-tabular on every number, clock, date, and percentage.",
+      "Do use native <button>, <input>, <label> controls with visible :focus-visible outlines.",
+      "Do keep semantic rose, amber, and emerald exclusively for urgency and priority states.",
+      "Do respect prefers-reduced-motion: reduce across CSS and GSAP matchMedia()."
+    ],
+    "donts": [
+      "Don't add neon glows, glassmorphism blurs, gradients, or decorative card shadows.",
+      "Don't replace lucide-react icons with emojis.",
+      "Don't use transition-all or hide :focus-visible outlines.",
+      "Don't add unrequested widgets (analytics charts, weather, quotes, social links)."
+    ]
+  }
+}
