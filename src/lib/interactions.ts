@@ -134,6 +134,7 @@ export function attachVelocityTilt(
   };
 
   const onPointerMove = (e: PointerEvent): void => {
+    if (e.buttons !== 0) return;
     if (lastTime === 0) {
       lastX = e.clientX;
       lastY = e.clientY;

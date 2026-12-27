@@ -302,7 +302,7 @@ export function TodoCard(props: {
     <section
       ref={cardRef}
       aria-label="Tasks"
-      className="relative arch-card flex flex-col flex-1 min-h-0 h-full overflow-hidden"
+      className="@container relative arch-card flex flex-col flex-1 min-h-0 h-full overflow-hidden"
     >
       <header className="relative z-10 px-3 sm:px-4 py-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center gap-x-3 gap-y-2 shrink-0">
         {onOpen ? (
@@ -325,7 +325,7 @@ export function TodoCard(props: {
           </h2>
         )}
 
-        <div className="order-3 w-full sm:order-2 sm:w-auto min-w-0">
+        <div className="order-3 w-full @[360px]:order-2 @[360px]:w-auto min-w-0 overflow-x-auto no-scrollbar">
           <SegmentedControl
             options={filterOptions}
             value={filter}
@@ -343,7 +343,7 @@ export function TodoCard(props: {
               captureFlip();
               onClearCompleted();
             }}
-            className="order-2 ml-auto sm:order-3 btn-press touch-hit-h px-2 py-1 rounded-[var(--radius-ctrl)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] border border-transparent hover:border-[var(--border-hairline)] transition-[background-color,border-color,color,transform] duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+            className="order-2 ml-auto @[360px]:order-3 btn-press touch-hit-h px-2 py-1 rounded-[var(--radius-ctrl)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] border border-transparent hover:border-[var(--border-hairline)] transition-[background-color,border-color,color,transform] duration-150 whitespace-nowrap shrink-0 cursor-pointer"
           >
             Clear Completed
           </button>
@@ -352,7 +352,7 @@ export function TodoCard(props: {
 
       <form
         onSubmit={handleAddSubmit}
-        className="px-4 py-2.5 border-b border-[var(--border-hairline)] flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0"
+        className="px-3 @[440px]:px-4 py-2.5 border-b border-[var(--border-hairline)] flex flex-wrap @[440px]:flex-nowrap items-center gap-2 shrink-0"
       >
         <input
           type="text"
@@ -360,13 +360,13 @@ export function TodoCard(props: {
           onChange={(e) => setNewTitle(e.target.value)}
           placeholder="Add a task..."
           aria-label="New task title"
-          className="w-full sm:w-auto sm:flex-1 min-w-[140px] h-9 sm:h-8 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--segment-track)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] transition-[border-color] duration-150"
+          className="w-full @[440px]:w-auto @[440px]:flex-1 min-w-[120px] h-9 @[440px]:h-8 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--segment-track)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] transition-[border-color] duration-150"
         />
 
         <div
           role="radiogroup"
           aria-label="Task priority"
-          className="inline-flex items-center gap-0.5 p-0.5 h-9 sm:h-8 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--segment-track)] shrink-0"
+          className="inline-flex items-center gap-0.5 p-0.5 h-9 @[440px]:h-8 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--segment-track)] shrink-0"
         >
           {PRIORITY_GROUPS.map((opt, index) => {
             const selected = priority === opt.value;
@@ -384,7 +384,7 @@ export function TodoCard(props: {
                 title={opt.ariaLabel}
                 onClick={() => handleSelectPriority(opt.value, index)}
                 onKeyDown={(e) => handlePriorityKeyDown(e, index)}
-                className="btn-press h-6 px-2 rounded-[calc(var(--radius-ctrl)-2px)] inline-flex items-center gap-1.5 border text-[11px] font-medium whitespace-nowrap cursor-pointer"
+                className="btn-press h-6 px-1.5 @[440px]:px-2 rounded-[calc(var(--radius-ctrl)-2px)] inline-flex items-center gap-1.5 border text-[11px] font-medium whitespace-nowrap cursor-pointer"
                 style={{
                   backgroundColor: selected ? opt.selectedBg : 'transparent',
                   borderColor: selected ? opt.selectedBorder : 'transparent',
@@ -408,10 +408,9 @@ export function TodoCard(props: {
         <button
           type="submit"
           aria-label="Add task"
-          className="btn-press h-9 px-3 sm:px-0 sm:h-8 sm:w-8 ml-auto sm:ml-0 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] shrink-0 transition-[background-color,transform] duration-150 cursor-pointer"
+          className="btn-press h-9 w-9 @[440px]:h-8 @[440px]:w-8 ml-auto @[440px]:ml-0 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] shrink-0 transition-[background-color,transform] duration-150 cursor-pointer"
         >
           <Plus size={16} strokeWidth={2} />
-          <span className="sm:hidden text-[12px] font-semibold ml-1">Add</span>
         </button>
       </form>
 

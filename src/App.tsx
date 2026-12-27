@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { ExamsCard } from './components/ExamsCard';
 import { GoalsCard } from './components/GoalsCard';
 import { Header } from './components/Header';
+import { OverviewGrid } from './components/OverviewGrid';
 import { PomodoroCard } from './components/PomodoroCard';
 import { RoadmapsView } from './components/RoadmapsView';
 import { TasksView } from './components/TasksView';
@@ -80,9 +81,14 @@ export function App(): JSX.Element {
     addCustomRoadmapMilestone,
     deleteCustomRoadmap,
     deleteCustomRoadmapMilestone,
+    setOverviewTiles,
+    setRailWidth,
+    setOverviewLayout,
+    resetOverviewLayout,
   } = useFocusStore();
 
   const [activeView, setActiveView] = useState<AppView>(() => readViewFromHash());
+  const [customizeMode, setCustomizeMode] = useState(false);
   const prevViewRef = useRef<AppView>(activeView);
   const viewStageRef = useRef<HTMLDivElement>(null);
   const pinnedTask = state.tasks.find((t) => t.id === state.pinnedTaskId && !t.completed) ?? null;
@@ -95,6 +101,7 @@ export function App(): JSX.Element {
 
   const navigateTo = useCallback((view: AppView): void => {
     setActiveView(view);
+    if (view !== 'overview') setCustomizeMode(false);
     const nextHash = view === 'overview' ? '' : `#${view}`;
     if (window.location.hash !== nextHash) {
       window.history.pushState(null, '', nextHash || window.location.pathname + window.location.search);
@@ -139,6 +146,11 @@ export function App(): JSX.Element {
     onSetTheme: setTheme,
     onSetDarkTheme: setDarkTheme,
     onSetLightTheme: setLightTheme,
+    layout: state.overviewLayout,
+    customizeMode,
+    onToggleCustomize: () => setCustomizeMode((v) => !v),
+    onSelectLayout: setOverviewLayout,
+    onResetLayout: resetOverviewLayout,
     showLoadExample: isEmpty,
     onLoadExample: loadExampleData,
     storageWarning,
@@ -146,7 +158,7 @@ export function App(): JSX.Element {
 
   const isOverview = activeView === 'overview';
   const stageClassName = isOverview
-    ? 'flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_372px] bg-[var(--bg-canvas)] transition-[background-color] duration-200 ease-out'
+    ? 'flex-1 min-h-0 flex flex-col bg-[var(--bg-canvas)] transition-[background-color] duration-200 ease-out'
     : activeView === 'timer'
       ? 'klein-rail-grid flex-1 min-h-0 flex flex-col transition-[background-color] duration-200 ease-out'
       : 'klein-draft-canvas flex-1 min-h-0 flex flex-col transition-[background-color] duration-200 ease-out';
@@ -269,51 +281,48 @@ export function App(): JSX.Element {
         )}
 
         {isOverview && (
-          <>
-            <main className="klein-draft-canvas flex-1 min-h-0 p-3 sm:p-4 lg:p-5 flex flex-col gap-3 sm:gap-4">
-              <div className="flex-[1.12] min-h-[300px] lg:min-h-0 flex flex-col">
-                <TodoCard
-                  tasks={state.tasks}
-                  pinnedTaskId={state.pinnedTaskId}
-                  onOpen={() => navigateTo('tasks')}
-                  onAdd={addTask}
-                  onToggle={toggleTask}
-                  onUpdateTitle={updateTaskTitle}
-                  onUpdatePriority={updateTaskPriority}
-                  onDelete={deleteTask}
-                  onClearCompleted={clearCompletedTasks}
-                  onPin={pinTask}
-                  onReorder={reorderTask}
-                />
-              </div>
-
-              <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="min-h-[240px] lg:min-h-0 flex flex-col">
-                  <ExamsCard
-                    exams={state.exams}
-                    onOpen={() => navigateTo('exams')}
-                    onAdd={addExam}
-                    onUpdate={updateExam}
-                    onToggleArchive={toggleArchiveExam}
-                    onDelete={deleteExam}
-                  />
-                </div>
-
-                <div className="min-h-[240px] lg:min-h-0 flex flex-col">
-                  <GoalsCard
-                    goals={state.goals}
-                    onOpen={() => navigateTo('goals')}
-                    onAdd={addGoal}
-                    onUpdate={updateGoal}
-                    onSetProgress={setGoalProgress}
-                    onSetStatus={setGoalStatus}
-                    onDelete={deleteGoal}
-                  />
-                </div>
-              </div>
-            </main>
-
-            <aside className="min-h-[420px] lg:min-h-0 flex flex-col pb-[env(safe-area-inset-bottom)] lg:pb-0">
+          <OverviewGrid
+            layout={state.overviewLayout}
+            customizeMode={customizeMode}
+            onCommitTiles={setOverviewTiles}
+            onCommitRailWidth={setRailWidth}
+            tasksNode={
+              <TodoCard
+                tasks={state.tasks}
+                pinnedTaskId={state.pinnedTaskId}
+                onOpen={() => navigateTo('tasks')}
+                onAdd={addTask}
+                onToggle={toggleTask}
+                onUpdateTitle={updateTaskTitle}
+                onUpdatePriority={updateTaskPriority}
+                onDelete={deleteTask}
+                onClearCompleted={clearCompletedTasks}
+                onPin={pinTask}
+                onReorder={reorderTask}
+              />
+            }
+            examsNode={
+              <ExamsCard
+                exams={state.exams}
+                onOpen={() => navigateTo('exams')}
+                onAdd={addExam}
+                onUpdate={updateExam}
+                onToggleArchive={toggleArchiveExam}
+                onDelete={deleteExam}
+              />
+            }
+            goalsNode={
+              <GoalsCard
+                goals={state.goals}
+                onOpen={() => navigateTo('goals')}
+                onAdd={addGoal}
+                onUpdate={updateGoal}
+                onSetProgress={setGoalProgress}
+                onSetStatus={setGoalStatus}
+                onDelete={deleteGoal}
+              />
+            }
+            pomodoroNode={
               <PomodoroCard
                 config={state.pomodoroConfig}
                 session={state.pomodoroSession}
@@ -330,8 +339,8 @@ export function App(): JSX.Element {
                 onUnpinTask={() => pinTask(null)}
                 onSyncMidnight={syncMidnight}
               />
-            </aside>
-          </>
+            }
+          />
         )}
       </div>
 

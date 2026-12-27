@@ -3,7 +3,8 @@ import { AlertTriangle, Check, Sparkles } from 'lucide-react';
 import { formatHeaderDate, getLocalDateKey } from '../lib/date';
 import { gsap, SplitText, useGSAP } from '../lib/gsapSetup';
 import { useMagneticRef } from '../lib/interactions';
-import type { AppView, DarkThemePreset, LightThemePreset, ThemeMode } from '../types';
+import type { AppView, DarkThemePreset, LightThemePreset, OverviewLayout, ThemeMode } from '../types';
+import { LayoutMenu } from './LayoutMenu';
 import { SegmentedControl } from './SegmentedControl';
 import { SoundMenu } from './SoundMenu';
 import { ThemeMenu } from './ThemeMenu';
@@ -35,6 +36,11 @@ export function Header(props: {
   onSetTheme: (theme: ThemeMode) => void;
   onSetDarkTheme: (preset: DarkThemePreset) => void;
   onSetLightTheme: (preset: LightThemePreset) => void;
+  layout: OverviewLayout;
+  customizeMode: boolean;
+  onToggleCustomize: () => void;
+  onSelectLayout: (layout: OverviewLayout) => void;
+  onResetLayout: () => void;
   showLoadExample: boolean;
   onLoadExample: () => void;
   storageWarning: boolean;
@@ -49,6 +55,11 @@ export function Header(props: {
     onSetTheme,
     onSetDarkTheme,
     onSetLightTheme,
+    layout,
+    customizeMode,
+    onToggleCustomize,
+    onSelectLayout,
+    onResetLayout,
     showLoadExample,
     onLoadExample,
     storageWarning,
@@ -240,6 +251,16 @@ export function Header(props: {
           >
             {stamp}
           </span>
+
+          {activeView === 'overview' && (
+            <LayoutMenu
+              layout={layout}
+              customizeMode={customizeMode}
+              onToggleCustomize={onToggleCustomize}
+              onSelectLayout={onSelectLayout}
+              onResetLayout={onResetLayout}
+            />
+          )}
 
           <SoundMenu />
 

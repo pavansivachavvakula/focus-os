@@ -8,14 +8,23 @@ import type {
   Goal,
   GoalStatus,
   LightThemePreset,
+  OverviewLayout,
+  OverviewTileId,
   PomodoroConfig,
   PomodoroMode,
   Priority,
   RoadmapNodeStatus,
   Task,
   ThemeMode,
+  TileRect,
 } from '../types';
 import { parseLocalDate } from '../lib/date';
+import {
+  clampRailWidth,
+  cloneDefaultOverviewLayout,
+  isDefaultOverviewLayout,
+  sanitizeOverviewLayout,
+} from '../lib/layout';
 import {
   completeCurrentPhase,
   getDurationMs,
@@ -101,7 +110,11 @@ export type FocusAction =
       rightLabels: string[];
     }
   | { type: 'DELETE_CUSTOM_ROADMAP'; roadmapId: string }
-  | { type: 'DELETE_CUSTOM_ROADMAP_MILESTONE'; roadmapId: string; milestoneId: string };
+  | { type: 'DELETE_CUSTOM_ROADMAP_MILESTONE'; roadmapId: string; milestoneId: string }
+  | { type: 'SET_OVERVIEW_TILES'; tiles: Record<OverviewTileId, TileRect> }
+  | { type: 'SET_RAIL_WIDTH'; railWidth: number }
+  | { type: 'SET_OVERVIEW_LAYOUT'; layout: OverviewLayout }
+  | { type: 'RESET_OVERVIEW_LAYOUT' };
 
 function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -148,6 +161,7 @@ export function focusReducer(state: FocusOSState, action: FocusAction): FocusOSS
         lightTheme: state.lightTheme,
         roadmapProgress: state.roadmapProgress,
         customRoadmaps: state.customRoadmaps,
+        overviewLayout: state.overviewLayout,
       };
     }
 
@@ -258,6 +272,7 @@ export function focusReducer(state: FocusOSState, action: FocusAction): FocusOSS
         theme: state.theme,
         darkTheme: state.darkTheme,
         lightTheme: state.lightTheme,
+        overviewLayout: state.overviewLayout,
       };
 
     case 'DELETE_TASK': {
@@ -610,6 +625,29 @@ export function focusReducer(state: FocusOSState, action: FocusAction): FocusOSS
       });
       return found ? { ...state, customRoadmaps, roadmapProgress: nextProgress } : state;
     }
+
+    case 'SET_OVERVIEW_TILES': {
+      const overviewLayout = sanitizeOverviewLayout({
+        tiles: action.tiles,
+        railWidth: state.overviewLayout.railWidth,
+      });
+      return { ...state, overviewLayout };
+    }
+
+    case 'SET_RAIL_WIDTH': {
+      const railWidth = clampRailWidth(action.railWidth);
+      if (railWidth === state.overviewLayout.railWidth) return state;
+      return { ...state, overviewLayout: { ...state.overviewLayout, railWidth } };
+    }
+
+    case 'SET_OVERVIEW_LAYOUT': {
+      const overviewLayout = sanitizeOverviewLayout(action.layout);
+      return { ...state, overviewLayout };
+    }
+
+    case 'RESET_OVERVIEW_LAYOUT':
+      if (isDefaultOverviewLayout(state.overviewLayout)) return state;
+      return { ...state, overviewLayout: cloneDefaultOverviewLayout() };
   }
 }
 
@@ -831,6 +869,23 @@ export function useFocusStore() {
     [dispatch],
   );
 
+  const setOverviewTiles = useCallback(
+    (tiles: Record<OverviewTileId, TileRect>) => dispatch({ type: 'SET_OVERVIEW_TILES', tiles }),
+    [dispatch],
+  );
+  const setRailWidth = useCallback(
+    (railWidth: number) => dispatch({ type: 'SET_RAIL_WIDTH', railWidth }),
+    [dispatch],
+  );
+  const setOverviewLayout = useCallback(
+    (layout: OverviewLayout) => dispatch({ type: 'SET_OVERVIEW_LAYOUT', layout }),
+    [dispatch],
+  );
+  const resetOverviewLayout = useCallback(
+    () => dispatch({ type: 'RESET_OVERVIEW_LAYOUT' }),
+    [dispatch],
+  );
+
   const isEmpty =
     state.tasks.length === 0 && state.exams.length === 0 && state.goals.length === 0;
 
@@ -878,5 +933,9 @@ export function useFocusStore() {
     addCustomRoadmapMilestone,
     deleteCustomRoadmap,
     deleteCustomRoadmapMilestone,
+    setOverviewTiles,
+    setRailWidth,
+    setOverviewLayout,
+    resetOverviewLayout,
   };
 }

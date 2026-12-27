@@ -6,6 +6,19 @@ export type DarkThemePreset = 'obsidian' | 'graphite' | 'oled' | 'mineral';
 export type LightThemePreset = 'paper' | 'alabaster' | 'sage' | 'concrete';
 export type AppView = 'overview' | 'tasks' | 'exams' | 'goals' | 'roadmaps' | 'timer';
 export type RoadmapNodeStatus = 'learning' | 'done' | 'skip';
+export type OverviewTileId = 'tasks' | 'exams' | 'goals';
+
+export interface TileRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface OverviewLayout {
+  tiles: Record<OverviewTileId, TileRect>;
+  railWidth: number;
+}
 
 export interface CustomRoadmapTopic {
   id: string;
@@ -86,4 +99,5 @@ export interface FocusOSState {
   pomodoroSession: PomodoroSessionState;
   roadmapProgress: Record<string, RoadmapNodeStatus>;
   customRoadmaps: CustomRoadmap[];
+  overviewLayout: OverviewLayout;
 }

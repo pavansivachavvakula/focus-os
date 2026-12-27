@@ -17,6 +17,7 @@ import type {
   ThemeMode,
 } from '../types';
 import { getLocalDateKey, parseLocalDate } from './date';
+import { cloneDefaultOverviewLayout, sanitizeOverviewLayout } from './layout';
 import {
   FOCUS_SESSIONS_PER_CYCLE,
   MAX_POMODORO_MIN,
@@ -96,6 +97,7 @@ export function createDefaultState(now: Date = new Date()): FocusOSState {
     },
     roadmapProgress: {},
     customRoadmaps: [],
+    overviewLayout: cloneDefaultOverviewLayout(),
   };
 }
 
@@ -362,6 +364,7 @@ export function loadState(now: number = Date.now()): FocusOSState {
     const pomodoroSession = sanitizeSession(parsed.pomodoroSession, pomodoroConfig, now);
     const roadmapProgress = sanitizeRoadmapProgress(parsed.roadmapProgress);
     const customRoadmaps = sanitizeCustomRoadmaps(parsed.customRoadmaps);
+    const overviewLayout = sanitizeOverviewLayout(parsed.overviewLayout);
 
     return {
       version: 1,
@@ -376,6 +379,7 @@ export function loadState(now: number = Date.now()): FocusOSState {
       pomodoroSession,
       roadmapProgress,
       customRoadmaps,
+      overviewLayout,
     };
   } catch {
     return fallback;
@@ -528,5 +532,6 @@ export function createExampleState(now: Date = new Date()): FocusOSState {
     },
     roadmapProgress: {},
     customRoadmaps: [],
+    overviewLayout: cloneDefaultOverviewLayout(),
   };
 }

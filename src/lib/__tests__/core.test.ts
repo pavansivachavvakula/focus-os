@@ -14,6 +14,19 @@ import {
   computeVelocityTilt,
 } from '../interactions';
 import {
+  DEFAULT_OVERVIEW_LAYOUT,
+  DEFAULT_RAIL_WIDTH,
+  MAX_RAIL_WIDTH,
+  MIN_RAIL_WIDTH,
+  OVERVIEW_LAYOUT_PRESETS,
+  OVERVIEW_TILE_IDS,
+  cloneDefaultOverviewLayout,
+  rectsOverlap,
+  resolveTileMove,
+  resolveTileResize,
+  sanitizeOverviewLayout,
+} from '../layout';
+import {
   completeCurrentPhase,
   formatClock,
   getDurationMs,
@@ -795,5 +808,142 @@ describe('light theme presets', () => {
       JSON.stringify({ version: 1, theme: 'light', lightTheme: 'alabaster' }),
     );
     expect(loadState().lightTheme).toBe('alabaster');
+  });
+});
+
+function expectNoOverlaps(tiles: Record<(typeof OVERVIEW_TILE_IDS)[number], { x: number; y: number; w: number; h: number }>): void {
+  for (let i = 0; i < OVERVIEW_TILE_IDS.length; i++) {
+    const a = tiles[OVERVIEW_TILE_IDS[i]!];
+    for (let j = i + 1; j < OVERVIEW_TILE_IDS.length; j++) {
+      const b = tiles[OVERVIEW_TILE_IDS[j]!];
+      expect(rectsOverlap(a, b)).toBe(false);
+    }
+  }
+}
+
+describe('overview layout engine and persistence', () => {
+  it('shrinks neighbor in place on resize and pushes down past minimum size without overlap', () => {
+    const start = cloneDefaultOverviewLayout().tiles;
+
+    // Widen exams from w:6 -> w:8: goals shrinks from x:6,w:6 -> x:8,w:4
+    const widened = resolveTileResize(start, 'exams', { x: 0, y: 6, w: 8, h: 6 }, 'e');
+    expect(widened.exams).toEqual({ x: 0, y: 6, w: 8, h: 6 });
+    expect(widened.goals).toEqual({ x: 8, y: 6, w: 4, h: 6 });
+    expectNoOverlaps(widened);
+
+    // Widen exams from w:6 -> w:10: goals cannot go below MIN_TILE_W (3), so it pushes down
+    const pushed = resolveTileResize(start, 'exams', { x: 0, y: 6, w: 10, h: 6 }, 'e');
+    expect(pushed.exams).toEqual({ x: 0, y: 6, w: 10, h: 6 });
+    expect(pushed.goals.y).toBe(12);
+    expectNoOverlaps(pushed);
+
+    // Grow tasks down from h:6 -> h:8: both exams and goals shrink in place to y:8,h:4
+    const grownDown = resolveTileResize(start, 'tasks', { x: 0, y: 0, w: 12, h: 8 }, 's');
+    expect(grownDown.tasks).toEqual({ x: 0, y: 0, w: 12, h: 8 });
+    expect(grownDown.exams).toEqual({ x: 0, y: 8, w: 6, h: 4 });
+    expect(grownDown.goals).toEqual({ x: 6, y: 8, w: 6, h: 4 });
+    expectNoOverlaps(grownDown);
+
+    // Grow tasks down from h:6 -> h:10: neighbors cannot shrink below MIN_TILE_H (3), so push down
+    const pushedRow = resolveTileResize(start, 'tasks', { x: 0, y: 0, w: 12, h: 10 }, 's');
+    expect(pushedRow.tasks).toEqual({ x: 0, y: 0, w: 12, h: 10 });
+    expect(pushedRow.exams.y).toBe(10);
+    expect(pushedRow.goals.y).toBe(10);
+    expectNoOverlaps(pushedRow);
+  });
+
+  it('swaps cleanly on direct moves and avoids overlaps on arbitrary moves', () => {
+    const start = cloneDefaultOverviewLayout().tiles;
+
+    // Drag exams onto goals -> instant swap
+    const swapped = resolveTileMove(start, 'exams', 6, 6);
+    expect(swapped.exams).toEqual({ x: 6, y: 6, w: 6, h: 6 });
+    expect(swapped.goals).toEqual({ x: 0, y: 6, w: 6, h: 6 });
+    expectNoOverlaps(swapped);
+
+    // Drag tasks down to row 6 -> swaps with bottom row
+    const rowSwapped = resolveTileMove(start, 'tasks', 0, 6);
+    expect(rowSwapped.tasks).toEqual({ x: 0, y: 6, w: 12, h: 6 });
+    expect(rowSwapped.exams).toEqual({ x: 0, y: 0, w: 6, h: 6 });
+    expect(rowSwapped.goals).toEqual({ x: 6, y: 0, w: 6, h: 6 });
+    expectNoOverlaps(rowSwapped);
+
+    // Partial overlap move still resolves without any overlap
+    const partial = resolveTileMove(start, 'exams', 3, 6);
+    expect(partial.exams).toEqual({ x: 3, y: 6, w: 6, h: 6 });
+    expectNoOverlaps(partial);
+  });
+
+  it('sanitizes invalid/overlapping layouts and clamps railWidth on loadState', () => {
+    const sanitized = sanitizeOverviewLayout({
+      railWidth: 9999,
+      tiles: {
+        tasks: { x: 0, y: 0, w: 20, h: 1 },
+        exams: { x: 0, y: 0, w: 6, h: 6 },
+        goals: { x: 'bad', y: 0, w: 6, h: 6 },
+      },
+    });
+    expect(sanitized.railWidth).toBe(MAX_RAIL_WIDTH);
+    expect(sanitized.tiles.tasks.w).toBe(12);
+    expect(sanitized.tiles.tasks.h).toBe(3);
+    expectNoOverlaps(sanitized.tiles);
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        overviewLayout: {
+          railWidth: 50,
+          tiles: {
+            tasks: { x: 0, y: 0, w: 6, h: 6 },
+            exams: { x: 0, y: 0, w: 6, h: 6 },
+            goals: { x: 0, y: 0, w: 6, h: 6 },
+          },
+        },
+      }),
+    );
+    const loaded = loadState();
+    expect(loaded.overviewLayout.railWidth).toBe(MIN_RAIL_WIDTH);
+    expectNoOverlaps(loaded.overviewLayout.tiles);
+
+    const example = createExampleState(new Date('2026-12-27T09:00:00Z'));
+    saveState(example);
+    expect(loadState().overviewLayout).toEqual(DEFAULT_OVERVIEW_LAYOUT);
+  });
+
+  it('handles reducer actions and preserves overviewLayout across load example and undo restore', () => {
+    const base = createDefaultState(new Date('2026-12-27T09:00:00Z'));
+    const columnsPreset = OVERVIEW_LAYOUT_PRESETS.find((p) => p.id === 'columns')!;
+
+    const withPreset = focusReducer(base, {
+      type: 'SET_OVERVIEW_LAYOUT',
+      layout: { tiles: columnsPreset.tiles, railWidth: 440 },
+    });
+    expect(withPreset.overviewLayout.tiles).toEqual(columnsPreset.tiles);
+    expect(withPreset.overviewLayout.railWidth).toBe(440);
+
+    const withTiles = focusReducer(withPreset, {
+      type: 'SET_OVERVIEW_TILES',
+      tiles: {
+        tasks: { x: 0, y: 0, w: 8, h: 6 },
+        exams: { x: 8, y: 0, w: 4, h: 6 },
+        goals: { x: 0, y: 6, w: 12, h: 6 },
+      },
+    });
+    expect(withTiles.overviewLayout.railWidth).toBe(440);
+    expect(withTiles.overviewLayout.tiles.tasks.w).toBe(8);
+
+    const withRail = focusReducer(withTiles, { type: 'SET_RAIL_WIDTH', railWidth: 900 });
+    expect(withRail.overviewLayout.railWidth).toBe(MAX_RAIL_WIDTH);
+
+    const withExample = focusReducer(withRail, { type: 'LOAD_EXAMPLE_DATA', now: Date.now() });
+    expect(withExample.overviewLayout).toEqual(withRail.overviewLayout);
+
+    const restored = focusReducer(withExample, { type: 'RESTORE_SNAPSHOT', snapshot: base });
+    expect(restored.overviewLayout).toEqual(withRail.overviewLayout);
+
+    const reset = focusReducer(restored, { type: 'RESET_OVERVIEW_LAYOUT' });
+    expect(reset.overviewLayout).toEqual(DEFAULT_OVERVIEW_LAYOUT);
+    expect(reset.overviewLayout.railWidth).toBe(DEFAULT_RAIL_WIDTH);
   });
 });

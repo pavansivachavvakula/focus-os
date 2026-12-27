@@ -347,9 +347,9 @@ export function GoalsCard(props: {
     <section
       ref={cardRef}
       aria-label="Goals"
-      className="relative arch-card flex flex-col flex-1 min-h-0 h-full overflow-hidden"
+      className="@container relative arch-card flex flex-col flex-1 min-h-0 h-full overflow-hidden"
     >
-      <header className="relative z-10 px-3 sm:px-3.5 py-2.5 border-b border-[var(--border-hairline)] flex flex-wrap xl:flex-nowrap items-center gap-x-2 gap-y-2 shrink-0">
+      <header className="relative z-10 px-3 sm:px-3.5 py-2.5 border-b border-[var(--border-hairline)] flex flex-wrap @[420px]:flex-nowrap items-center gap-x-2 gap-y-2 shrink-0">
         {onOpen ? (
           <button
             type="button"
@@ -370,7 +370,7 @@ export function GoalsCard(props: {
           </h2>
         )}
 
-        <div className="order-3 w-full xl:order-2 xl:w-auto xl:flex-1 xl:flex xl:justify-end min-w-0">
+        <div className="order-3 w-full @[420px]:order-2 @[420px]:w-auto @[420px]:flex-1 @[420px]:flex @[420px]:justify-end min-w-0 overflow-x-auto no-scrollbar">
           <SegmentedControl
             options={STATUS_TABS.map((tab) => ({
               value: tab.value,
@@ -390,7 +390,7 @@ export function GoalsCard(props: {
           type="button"
           aria-expanded={isAdding}
           onClick={() => (isAdding ? closeAddComposer() : openAddComposer())}
-          className="order-2 ml-auto xl:order-3 xl:ml-0 emil-press touch-hit-h h-7 px-2.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1 border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--border-hover)] whitespace-nowrap shrink-0 cursor-pointer"
+          className="order-2 ml-auto @[420px]:order-3 @[420px]:ml-0 emil-press touch-hit-h h-7 px-2.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1 border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--border-hover)] whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus
             size={13}
