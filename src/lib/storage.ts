@@ -1,4 +1,7 @@
 import type {
+  CustomRoadmap,
+  CustomRoadmapMilestone,
+  CustomRoadmapTopic,
   Exam,
   FocusOSState,
   Goal,
@@ -7,6 +10,7 @@ import type {
   PomodoroMode,
   PomodoroSessionState,
   Priority,
+  RoadmapNodeStatus,
   Task,
   ThemeMode,
 } from '../types';
@@ -32,6 +36,7 @@ export const DEFAULT_POMODORO_CONFIG: PomodoroConfig = {
 const VALID_PRIORITIES = new Set<Priority>(['low', 'medium', 'high']);
 const VALID_GOAL_STATUSES = new Set<GoalStatus>(['active', 'up_next', 'completed']);
 const VALID_THEMES = new Set<ThemeMode>(['dark', 'light']);
+const VALID_ROADMAP_STATUSES = new Set<RoadmapNodeStatus>(['learning', 'done', 'skip']);
 const VALID_MODES = new Set<PomodoroMode>(['focus', 'short_break', 'long_break']);
 const VALID_SESSION_STATUSES = new Set<PomodoroSessionState['status']>([
   'idle',
@@ -83,6 +88,8 @@ export function createDefaultState(now: Date = new Date()): FocusOSState {
       completedToday: 0,
       lastSessionDate: getLocalDateKey(now),
     },
+    roadmapProgress: {},
+    customRoadmaps: [],
   };
 }
 
@@ -183,6 +190,65 @@ function sanitizeGoals(raw: unknown): Goal[] {
   return goals;
 }
 
+function sanitizeRoadmapProgress(raw: unknown): Record<string, RoadmapNodeStatus> {
+  if (!isRecord(raw)) return {};
+  const result: Record<string, RoadmapNodeStatus> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (key.trim().length === 0) continue;
+    if (typeof value === 'string' && VALID_ROADMAP_STATUSES.has(value as RoadmapNodeStatus)) {
+      result[key] = value as RoadmapNodeStatus;
+    }
+  }
+  return result;
+}
+
+function sanitizeCustomTopics(raw: unknown): CustomRoadmapTopic[] {
+  if (!Array.isArray(raw)) return [];
+  const topics: CustomRoadmapTopic[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    if (!isNonEmptyString(item.id) || !isNonEmptyString(item.label)) continue;
+    topics.push({ id: item.id, label: item.label.trim() });
+  }
+  return topics;
+}
+
+function sanitizeCustomRoadmaps(raw: unknown): CustomRoadmap[] {
+  if (!Array.isArray(raw)) return [];
+  const roadmaps: CustomRoadmap[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    if (!isNonEmptyString(item.id) || !isNonEmptyString(item.title)) continue;
+    const milestones: CustomRoadmapMilestone[] = [];
+    if (Array.isArray(item.milestones)) {
+      for (const m of item.milestones) {
+        if (!isRecord(m)) continue;
+        if (!isNonEmptyString(m.id) || !isNonEmptyString(m.title)) continue;
+        const milestone: CustomRoadmapMilestone = {
+          id: m.id,
+          title: m.title.trim(),
+          left: sanitizeCustomTopics(m.left),
+          right: sanitizeCustomTopics(m.right),
+        };
+        if (typeof m.phase === 'string' && m.phase.trim().length > 0) {
+          milestone.phase = m.phase.trim();
+        }
+        milestones.push(milestone);
+      }
+    }
+    const roadmap: CustomRoadmap = {
+      id: item.id,
+      title: item.title.trim(),
+      milestones,
+    };
+    if (typeof item.subtitle === 'string' && item.subtitle.trim().length > 0) {
+      roadmap.subtitle = item.subtitle.trim();
+    }
+    roadmaps.push(roadmap);
+  }
+  return roadmaps;
+}
+
 function sanitizeSession(
   raw: unknown,
   config: PomodoroConfig,
@@ -278,6 +344,8 @@ export function loadState(now: number = Date.now()): FocusOSState {
         : null;
 
     const pomodoroSession = sanitizeSession(parsed.pomodoroSession, pomodoroConfig, now);
+    const roadmapProgress = sanitizeRoadmapProgress(parsed.roadmapProgress);
+    const customRoadmaps = sanitizeCustomRoadmaps(parsed.customRoadmaps);
 
     return {
       version: 1,
@@ -288,6 +356,8 @@ export function loadState(now: number = Date.now()): FocusOSState {
       pinnedTaskId,
       pomodoroConfig,
       pomodoroSession,
+      roadmapProgress,
+      customRoadmaps,
     };
   } catch {
     return fallback;
@@ -436,5 +506,7 @@ export function createExampleState(now: Date = new Date()): FocusOSState {
       completedToday: 2,
       lastSessionDate: getLocalDateKey(now),
     },
+    roadmapProgress: {},
+    customRoadmaps: [],
   };
 }

@@ -11,6 +11,7 @@ const NAV_OPTIONS: ReadonlyArray<{ value: AppView; label: string }> = [
   { value: 'tasks', label: 'Tasks' },
   { value: 'exams', label: 'Exams' },
   { value: 'goals', label: 'Goals' },
+  { value: 'roadmaps', label: 'Roadmaps' },
   { value: 'timer', label: 'Timer' },
 ];
 

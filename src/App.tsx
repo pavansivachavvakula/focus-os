@@ -4,6 +4,7 @@ import { ExamsCard } from './components/ExamsCard';
 import { GoalsCard } from './components/GoalsCard';
 import { Header } from './components/Header';
 import { PomodoroCard } from './components/PomodoroCard';
+import { RoadmapsView } from './components/RoadmapsView';
 import { TasksView } from './components/TasksView';
 import { TodoCard } from './components/TodoCard';
 import { gsap, useGSAP } from './lib/gsapSetup';
@@ -13,7 +14,15 @@ import type { AppView } from './types';
 function readViewFromHash(): AppView {
   if (typeof window === 'undefined') return 'overview';
   const raw = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-  if (raw === 'tasks' || raw === 'exams' || raw === 'goals' || raw === 'timer') return raw;
+  if (
+    raw === 'tasks' ||
+    raw === 'exams' ||
+    raw === 'goals' ||
+    raw === 'roadmaps' ||
+    raw === 'timer'
+  ) {
+    return raw;
+  }
   return 'overview';
 }
 
@@ -49,6 +58,12 @@ export function App(): JSX.Element {
     skipPomodoro,
     completePomodoro,
     syncMidnight,
+    setRoadmapNodeStatus,
+    resetRoadmapProgress,
+    addCustomRoadmap,
+    addCustomRoadmapMilestone,
+    deleteCustomRoadmap,
+    deleteCustomRoadmapMilestone,
   } = useFocusStore();
 
   const [activeView, setActiveView] = useState<AppView>(() => readViewFromHash());
@@ -182,6 +197,30 @@ export function App(): JSX.Element {
             />
           </div>
         </main>
+      </div>
+    );
+  }
+
+  if (activeView === 'roadmaps') {
+    return (
+      <div
+        ref={appRef}
+        className="klein-draft-canvas min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col text-[var(--text-primary)]"
+      >
+        <Header {...headerProps} />
+        <div className="world-panel flex-1 min-h-0 flex flex-col">
+          <RoadmapsView
+            progress={state.roadmapProgress}
+            customRoadmaps={state.customRoadmaps}
+            onBack={() => navigateTo('overview')}
+            onSetNodeStatus={setRoadmapNodeStatus}
+            onResetProgress={resetRoadmapProgress}
+            onAddRoadmap={addCustomRoadmap}
+            onAddMilestone={addCustomRoadmapMilestone}
+            onDeleteRoadmap={deleteCustomRoadmap}
+            onDeleteMilestone={deleteCustomRoadmapMilestone}
+          />
+        </div>
       </div>
     );
   }

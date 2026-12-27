@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  CustomRoadmap,
+  CustomRoadmapMilestone,
   Exam,
   FocusOSState,
   Goal,
@@ -7,6 +9,7 @@ import type {
   PomodoroConfig,
   PomodoroMode,
   Priority,
+  RoadmapNodeStatus,
   Task,
   ThemeMode,
 } from '../types';
@@ -79,7 +82,20 @@ export type FocusAction =
   | { type: 'RESET_POMODORO' }
   | { type: 'SKIP_POMODORO'; now?: number }
   | { type: 'COMPLETE_POMODORO'; now?: number }
-  | { type: 'SYNC_MIDNIGHT'; now?: number };
+  | { type: 'SYNC_MIDNIGHT'; now?: number }
+  | { type: 'SET_ROADMAP_NODE_STATUS'; nodeId: string; status: RoadmapNodeStatus | null }
+  | { type: 'RESET_ROADMAP_PROGRESS'; nodeIds: string[] }
+  | { type: 'ADD_CUSTOM_ROADMAP'; title: string; subtitle?: string; id?: string }
+  | {
+      type: 'ADD_CUSTOM_ROADMAP_MILESTONE';
+      roadmapId: string;
+      title: string;
+      phase?: string;
+      leftLabels: string[];
+      rightLabels: string[];
+    }
+  | { type: 'DELETE_CUSTOM_ROADMAP'; roadmapId: string }
+  | { type: 'DELETE_CUSTOM_ROADMAP_MILESTONE'; roadmapId: string; milestoneId: string };
 
 function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -109,7 +125,12 @@ export function focusReducer(state: FocusOSState, action: FocusAction): FocusOSS
 
     case 'LOAD_EXAMPLE_DATA': {
       const example = createExampleState(new Date(action.now ?? Date.now()));
-      return { ...example, theme: state.theme };
+      return {
+        ...example,
+        theme: state.theme,
+        roadmapProgress: state.roadmapProgress,
+        customRoadmaps: state.customRoadmaps,
+      };
     }
 
     case 'ADD_TASK': {
@@ -438,6 +459,110 @@ export function focusReducer(state: FocusOSState, action: FocusAction): FocusOSS
         ? state
         : { ...state, pomodoroSession: nextSession };
     }
+
+    case 'SET_ROADMAP_NODE_STATUS': {
+      const nodeId = action.nodeId.trim();
+      if (!nodeId) return state;
+      const current = state.roadmapProgress[nodeId];
+      if (action.status === null) {
+        if (current === undefined) return state;
+        const nextProgress = { ...state.roadmapProgress };
+        delete nextProgress[nodeId];
+        return { ...state, roadmapProgress: nextProgress };
+      }
+      if (current === action.status) return state;
+      return {
+        ...state,
+        roadmapProgress: { ...state.roadmapProgress, [nodeId]: action.status },
+      };
+    }
+
+    case 'RESET_ROADMAP_PROGRESS': {
+      if (action.nodeIds.length === 0) return state;
+      let changed = false;
+      const nextProgress = { ...state.roadmapProgress };
+      for (const id of action.nodeIds) {
+        if (nextProgress[id] !== undefined) {
+          delete nextProgress[id];
+          changed = true;
+        }
+      }
+      return changed ? { ...state, roadmapProgress: nextProgress } : state;
+    }
+
+    case 'ADD_CUSTOM_ROADMAP': {
+      const title = action.title.trim();
+      if (!title) return state;
+      const subtitle = normalizeOptionalText(action.subtitle);
+      const roadmap: CustomRoadmap = {
+        id: action.id ?? `rm-${createId()}`,
+        title,
+        ...(subtitle !== undefined ? { subtitle } : {}),
+        milestones: [],
+      };
+      return { ...state, customRoadmaps: [...state.customRoadmaps, roadmap] };
+    }
+
+    case 'ADD_CUSTOM_ROADMAP_MILESTONE': {
+      const title = action.title.trim();
+      if (!title) return state;
+      const phase = normalizeOptionalText(action.phase);
+      const mId = `m-${createId()}`;
+      const cleanLabels = (labels: string[], side: 'l' | 'r') =>
+        labels
+          .map((l) => l.trim())
+          .filter((l) => l.length > 0)
+          .map((label, idx) => ({ id: `${mId}-${side}-${idx}`, label }));
+      const milestone: CustomRoadmapMilestone = {
+        id: mId,
+        title,
+        ...(phase !== undefined ? { phase } : {}),
+        left: cleanLabels(action.leftLabels, 'l'),
+        right: cleanLabels(action.rightLabels, 'r'),
+      };
+      let found = false;
+      const customRoadmaps = state.customRoadmaps.map((rm) => {
+        if (rm.id !== action.roadmapId) return rm;
+        found = true;
+        return { ...rm, milestones: [...rm.milestones, milestone] };
+      });
+      return found ? { ...state, customRoadmaps } : state;
+    }
+
+    case 'DELETE_CUSTOM_ROADMAP': {
+      const target = state.customRoadmaps.find((rm) => rm.id === action.roadmapId);
+      if (!target) return state;
+      const nextProgress = { ...state.roadmapProgress };
+      for (const m of target.milestones) {
+        delete nextProgress[m.id];
+        for (const t of m.left) delete nextProgress[t.id];
+        for (const t of m.right) delete nextProgress[t.id];
+      }
+      return {
+        ...state,
+        customRoadmaps: state.customRoadmaps.filter((rm) => rm.id !== action.roadmapId),
+        roadmapProgress: nextProgress,
+      };
+    }
+
+    case 'DELETE_CUSTOM_ROADMAP_MILESTONE': {
+      let found = false;
+      const nextProgress = { ...state.roadmapProgress };
+      const customRoadmaps = state.customRoadmaps.map((rm) => {
+        if (rm.id !== action.roadmapId) return rm;
+        const target = rm.milestones.find((m) => m.id === action.milestoneId);
+        if (!target) return rm;
+        found = true;
+        delete nextProgress[target.id];
+        for (const t of target.left) delete nextProgress[t.id];
+        for (const t of target.right) delete nextProgress[t.id];
+        return {
+          ...rm,
+          milestones: rm.milestones.filter((m) => m.id !== action.milestoneId),
+        };
+      });
+      return found ? { ...state, customRoadmaps, roadmapProgress: nextProgress } : state;
+    }
   }
 }
 
@@ -550,6 +675,51 @@ export function useFocusStore() {
   const completePomodoro = useCallback(() => dispatch({ type: 'COMPLETE_POMODORO' }), [dispatch]);
   const syncMidnight = useCallback(() => dispatch({ type: 'SYNC_MIDNIGHT' }), [dispatch]);
 
+  const setRoadmapNodeStatus = useCallback(
+    (nodeId: string, status: RoadmapNodeStatus | null) =>
+      dispatch({ type: 'SET_ROADMAP_NODE_STATUS', nodeId, status }),
+    [dispatch],
+  );
+  const resetRoadmapProgress = useCallback(
+    (nodeIds: string[]) => dispatch({ type: 'RESET_ROADMAP_PROGRESS', nodeIds }),
+    [dispatch],
+  );
+  const addCustomRoadmap = useCallback(
+    (title: string, subtitle?: string): string => {
+      const id = `rm-${createId()}`;
+      dispatch({ type: 'ADD_CUSTOM_ROADMAP', title, subtitle, id });
+      return id;
+    },
+    [dispatch],
+  );
+  const addCustomRoadmapMilestone = useCallback(
+    (
+      roadmapId: string,
+      title: string,
+      phase: string | undefined,
+      leftLabels: string[],
+      rightLabels: string[],
+    ) =>
+      dispatch({
+        type: 'ADD_CUSTOM_ROADMAP_MILESTONE',
+        roadmapId,
+        title,
+        phase,
+        leftLabels,
+        rightLabels,
+      }),
+    [dispatch],
+  );
+  const deleteCustomRoadmap = useCallback(
+    (roadmapId: string) => dispatch({ type: 'DELETE_CUSTOM_ROADMAP', roadmapId }),
+    [dispatch],
+  );
+  const deleteCustomRoadmapMilestone = useCallback(
+    (roadmapId: string, milestoneId: string) =>
+      dispatch({ type: 'DELETE_CUSTOM_ROADMAP_MILESTONE', roadmapId, milestoneId }),
+    [dispatch],
+  );
+
   const isEmpty =
     state.tasks.length === 0 && state.exams.length === 0 && state.goals.length === 0;
 
@@ -585,5 +755,11 @@ export function useFocusStore() {
     skipPomodoro,
     completePomodoro,
     syncMidnight,
+    setRoadmapNodeStatus,
+    resetRoadmapProgress,
+    addCustomRoadmap,
+    addCustomRoadmapMilestone,
+    deleteCustomRoadmap,
+    deleteCustomRoadmapMilestone,
   };
 }

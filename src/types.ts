@@ -2,7 +2,28 @@ export type Priority = 'low' | 'medium' | 'high';
 export type GoalStatus = 'active' | 'up_next' | 'completed';
 export type PomodoroMode = 'focus' | 'short_break' | 'long_break';
 export type ThemeMode = 'dark' | 'light';
-export type AppView = 'overview' | 'tasks' | 'exams' | 'goals' | 'timer';
+export type AppView = 'overview' | 'tasks' | 'exams' | 'goals' | 'roadmaps' | 'timer';
+export type RoadmapNodeStatus = 'learning' | 'done' | 'skip';
+
+export interface CustomRoadmapTopic {
+  id: string;
+  label: string;
+}
+
+export interface CustomRoadmapMilestone {
+  id: string;
+  title: string;
+  phase?: string;
+  left: CustomRoadmapTopic[];
+  right: CustomRoadmapTopic[];
+}
+
+export interface CustomRoadmap {
+  id: string;
+  title: string;
+  subtitle?: string;
+  milestones: CustomRoadmapMilestone[];
+}
 
 export interface Task {
   id: string;
@@ -59,4 +80,6 @@ export interface FocusOSState {
   pinnedTaskId: string | null;
   pomodoroConfig: PomodoroConfig;
   pomodoroSession: PomodoroSessionState;
+  roadmapProgress: Record<string, RoadmapNodeStatus>;
+  customRoadmaps: CustomRoadmap[];
 }

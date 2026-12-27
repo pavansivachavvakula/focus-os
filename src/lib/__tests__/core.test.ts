@@ -29,6 +29,11 @@ import {
   saveState,
 } from '../storage';
 import { focusReducer } from '../../store/useFocusStore';
+import {
+  CLOUD_COMPUTING_ROADMAP,
+  computeRoadmapStats,
+  getRoadmapNodeIds,
+} from '../roadmaps';
 import { SOUNDS, getSoundsByCategory } from '../soundscapes';
 
 function createMemoryStorage(): Storage {
@@ -533,5 +538,134 @@ describe('soundscapes catalog', () => {
 
     expect(noise.map((s) => s.id)).toEqual(expect.arrayContaining(['brown', 'pink', 'white']));
     expect(ambient.map((s) => s.id)).toEqual(expect.arrayContaining(['birds', 'rain']));
+  });
+});
+
+describe('roadmaps data, stats, and reducer', () => {
+  const now = new Date(2026, 11, 26, 12, 0, 0);
+
+  it('defines unique Cloud Computing node IDs and computes progress stats accurately', () => {
+    const ids = getRoadmapNodeIds(CLOUD_COMPUTING_ROADMAP);
+    expect(ids.length).toBeGreaterThan(80);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    const stats = computeRoadmapStats(CLOUD_COMPUTING_ROADMAP, {
+      'cc-intro': 'done',
+      'cc-pre-python': 'done',
+      'cc-pre-linux': 'learning',
+      'cc-pre-shell': 'skip',
+      'unrelated-id': 'done',
+    });
+    expect(stats.total).toBe(ids.length);
+    expect(stats.done).toBe(2);
+    expect(stats.learning).toBe(1);
+    expect(stats.skipped).toBe(1);
+    expect(stats.percent).toBe(Math.round((2 / ids.length) * 100));
+  });
+
+  it('handles roadmap status updates, resets, custom roadmaps, and preserves progress on example load', () => {
+    let state = createDefaultState(now);
+    state = focusReducer(state, {
+      type: 'SET_ROADMAP_NODE_STATUS',
+      nodeId: 'cc-intro',
+      status: 'learning',
+    });
+    expect(state.roadmapProgress['cc-intro']).toBe('learning');
+
+    state = focusReducer(state, {
+      type: 'SET_ROADMAP_NODE_STATUS',
+      nodeId: 'cc-intro',
+      status: 'done',
+    });
+    expect(state.roadmapProgress['cc-intro']).toBe('done');
+
+    state = focusReducer(state, {
+      type: 'LOAD_EXAMPLE_DATA',
+      now: now.getTime(),
+    });
+    expect(state.roadmapProgress['cc-intro']).toBe('done');
+
+    state = focusReducer(state, {
+      type: 'ADD_CUSTOM_ROADMAP',
+      id: 'rm-sys',
+      title: 'System Design',
+      subtitle: 'Distributed basics',
+    });
+    expect(state.customRoadmaps).toHaveLength(1);
+
+    state = focusReducer(state, {
+      type: 'ADD_CUSTOM_ROADMAP_MILESTONE',
+      roadmapId: 'rm-sys',
+      title: 'Caching',
+      phase: 'Scale',
+      leftLabels: ['Redis'],
+      rightLabels: ['CDN'],
+    });
+    expect(state.customRoadmaps[0]?.milestones).toHaveLength(1);
+
+    const customNodeId = state.customRoadmaps[0]!.milestones[0]!.id;
+    state = focusReducer(state, {
+      type: 'SET_ROADMAP_NODE_STATUS',
+      nodeId: customNodeId,
+      status: 'done',
+    });
+    expect(state.roadmapProgress[customNodeId]).toBe('done');
+
+    state = focusReducer(state, {
+      type: 'DELETE_CUSTOM_ROADMAP',
+      roadmapId: 'rm-sys',
+    });
+    expect(state.customRoadmaps).toHaveLength(0);
+    expect(state.roadmapProgress[customNodeId]).toBeUndefined();
+
+    state = focusReducer(state, {
+      type: 'RESET_ROADMAP_PROGRESS',
+      nodeIds: ['cc-intro'],
+    });
+    expect(state.roadmapProgress['cc-intro']).toBeUndefined();
+  });
+
+  it('sanitizes invalid roadmap entries cleanly on loadState', () => {
+    const storage = createMemoryStorage();
+    vi.stubGlobal('localStorage', storage);
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        roadmapProgress: { 'cc-intro': 'done', 'bad-status': 'paused', '': 'done' },
+        customRoadmaps: [
+          {
+            id: 'rm-1',
+            title: 'Rust',
+            milestones: [
+              {
+                id: 'm-1',
+                title: 'Ownership',
+                left: [{ id: 't-1', label: 'Borrowing' }, { id: '', label: 'Bad' }],
+                right: [],
+              },
+            ],
+          },
+          { id: '', title: 'Invalid' },
+        ],
+      }),
+    );
+
+    const loaded = loadState(now.getTime());
+    expect(loaded.roadmapProgress).toEqual({ 'cc-intro': 'done' });
+    expect(loaded.customRoadmaps).toEqual([
+      {
+        id: 'rm-1',
+        title: 'Rust',
+        milestones: [
+          {
+            id: 'm-1',
+            title: 'Ownership',
+            left: [{ id: 't-1', label: 'Borrowing' }],
+            right: [],
+          },
+        ],
+      },
+    ]);
   });
 });
