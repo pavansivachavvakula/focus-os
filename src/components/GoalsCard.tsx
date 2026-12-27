@@ -4,6 +4,7 @@ import {
   type KeyboardEvent,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -21,7 +22,9 @@ import {
 import { burstFromElement } from '../lib/burst';
 import { formatShortLocalDate, getLocalDateKey, parseLocalDate } from '../lib/date';
 import { gsap, prefersReducedMotion } from '../lib/gsapSetup';
+import { attachVelocityTilt, useMagneticRef } from '../lib/interactions';
 import type { Goal, GoalStatus } from '../types';
+import { SegmentedControl } from './SegmentedControl';
 
 const PROGRESS_MILESTONES = [0, 25, 50, 100] as const;
 type Milestone = (typeof PROGRESS_MILESTONES)[number];
@@ -126,6 +129,7 @@ export function GoalsCard(props: {
   const [activeTab, setActiveTab] = useState<GoalStatus>('active');
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [expandedGoalId, setExpandedGoalId] = useState<string | null>(null);
 
   const [addTitle, setAddTitle] = useState('');
   const [addDescription, setAddDescription] = useState('');
@@ -139,8 +143,18 @@ export function GoalsCard(props: {
   const [editError, setEditError] = useState<string | null>(null);
 
   const barTrackRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const cardRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const addBtnRef = useMagneticRef<HTMLButtonElement>({ strength: 0.24, maxPx: 5 });
+  const prevTabIdxRef = useRef<number>(0);
   const barFillRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const barSheenRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    return attachVelocityTilt(card, { maxDeg: 1.5, perspective: 1200 });
+  }, []);
 
   const counts: Record<GoalStatus, number> = {
     active: goals.filter((g) => g.status === 'active').length,
@@ -149,8 +163,25 @@ export function GoalsCard(props: {
   };
 
   const activeTabIndex = STATUS_TABS.findIndex((t) => t.value === activeTab);
-  const tabClipLeft = (Math.max(0, activeTabIndex) / STATUS_TABS.length) * 100;
-  const tabClipRight = 100 - ((Math.max(0, activeTabIndex) + 1) / STATUS_TABS.length) * 100;
+
+  useLayoutEffect(() => {
+    const prevIdx = prevTabIdxRef.current;
+    prevTabIdxRef.current = activeTabIndex;
+    if (prevIdx === activeTabIndex || !listRef.current || prefersReducedMotion()) return;
+    const dir = activeTabIndex > prevIdx ? 1 : -1;
+    gsap.fromTo(
+      listRef.current,
+      { x: dir * 16, autoAlpha: 0.65 },
+      {
+        x: 0,
+        autoAlpha: 1,
+        duration: 0.24,
+        ease: 'focusEase',
+        overwrite: 'auto',
+        clearProps: 'transform,opacity,visibility',
+      },
+    );
+  }, [activeTabIndex]);
 
   const visibleGoals = goals.filter((g) => g.status === activeTab);
 
@@ -314,15 +345,16 @@ export function GoalsCard(props: {
 
   return (
     <section
+      ref={cardRef}
       aria-label="Goals"
-      className="arch-card flex flex-col flex-1 min-h-0 h-full overflow-hidden"
+      className="relative arch-card flex flex-col flex-1 min-h-0 h-full overflow-hidden"
     >
-      <header className="px-4 py-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <header className="relative z-10 px-3 sm:px-3.5 py-2.5 border-b border-[var(--border-hairline)] flex flex-wrap xl:flex-nowrap items-center gap-x-2 gap-y-2 shrink-0">
         {onOpen ? (
           <button
             type="button"
             onClick={onOpen}
-            className="emil-press group/open inline-flex items-center gap-1 text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] hover:text-[var(--accent)] cursor-pointer"
+            className="order-1 emil-press group/open inline-flex items-center gap-1 text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] hover:text-[var(--accent)] shrink-0 cursor-pointer"
           >
             <h2>Goals</h2>
             <ArrowUpRight
@@ -333,65 +365,41 @@ export function GoalsCard(props: {
             />
           </button>
         ) : (
-          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+          <h2 className="order-1 text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] shrink-0">
             Goals
           </h2>
         )}
 
-        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5">
-          {/* Clipped tab switcher */}
-          <div
-            role="group"
-            aria-label="Goal status"
-            className="relative inline-grid grid-cols-3 p-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--segment-track)] select-none"
-          >
-            {STATUS_TABS.map((tab) => (
-              <button
-                key={tab.value}
-                type="button"
-                aria-pressed={activeTab === tab.value}
-                onClick={() => setActiveTab(tab.value)}
-                className="emil-press h-7 sm:h-6 px-2 sm:px-2.5 rounded-full text-[11px] sm:text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
-              >
-                <span>{tab.label}</span>
-                <span className="font-mono-tabular text-[10.5px] text-[var(--text-muted)]">
-                  {counts[tab.value]}
-                </span>
-              </button>
-            ))}
-
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-[2px] grid grid-cols-3 rounded-full segment-active-pill border shadow-[0_1px_4px_rgba(0,0,0,0.2)]"
-              style={{
-                clipPath: `inset(0 ${tabClipRight}% 0 ${tabClipLeft}% round 999px)`,
-                transition: 'clip-path 220ms cubic-bezier(0.23, 1, 0.32, 1)',
-              }}
-            >
-              {STATUS_TABS.map((tab) => (
-                <div
-                  key={tab.value}
-                  className="h-7 sm:h-6 px-2 sm:px-2.5 rounded-full text-[11px] sm:text-[11.5px] font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap"
-                >
-                  <span>{tab.label}</span>
-                  <span className="font-mono-tabular text-[10.5px] text-[var(--text-secondary)]">
-                    {counts[tab.value]}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            aria-expanded={isAdding}
-            onClick={() => (isAdding ? closeAddComposer() : openAddComposer())}
-            className="emil-press h-7 px-3 rounded-full text-[12px] font-medium inline-flex items-center gap-1 border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--border-hover)] cursor-pointer"
-          >
-            <Plus size={13} strokeWidth={1.75} />
-            <span>Add</span>
-          </button>
+        <div className="order-3 w-full xl:order-2 xl:w-auto xl:flex-1 xl:flex xl:justify-end min-w-0">
+          <SegmentedControl
+            options={STATUS_TABS.map((tab) => ({
+              value: tab.value,
+              label: tab.label,
+              count: counts[tab.value],
+            }))}
+            value={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="Goal status"
+            tight
+            fullWidth
+          />
         </div>
+
+        <button
+          ref={addBtnRef}
+          type="button"
+          aria-expanded={isAdding}
+          onClick={() => (isAdding ? closeAddComposer() : openAddComposer())}
+          className="order-2 ml-auto xl:order-3 xl:ml-0 emil-press touch-hit-h h-7 px-2.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1 border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--border-hover)] whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Plus
+            size={13}
+            strokeWidth={1.75}
+            className="transition-transform duration-200 ease-[var(--ease-out)]"
+            style={{ transform: isAdding ? 'rotate(45deg)' : 'rotate(0deg)' }}
+          />
+          <span>Add</span>
+        </button>
       </header>
 
       {isAdding && (
@@ -549,7 +557,7 @@ export function GoalsCard(props: {
             )}
           </div>
         ) : (
-          <ul className="flex flex-col divide-y divide-[var(--border-hairline)] rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] overflow-hidden">
+          <ul ref={listRef} className="flex flex-col divide-y divide-[var(--border-hairline)] rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] overflow-hidden">
             {visibleGoals.map((goal) => {
               if (editingId === goal.id) {
                 return (
@@ -639,15 +647,20 @@ export function GoalsCard(props: {
                 const mLeft = (activeIdx / PROGRESS_MILESTONES.length) * 100;
                 const mRight = 100 - ((activeIdx + 1) / PROGRESS_MILESTONES.length) * 100;
 
+                const isExpanded = expandedGoalId === goal.id;
+
                 return (
                   <li
                     key={goal.id}
                     className="emil-row px-3.5 py-3 space-y-2.5 hover:bg-[var(--bg-elevated)]/40 transition-[background-color] duration-150"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2 min-w-0">
-                          <span className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+                    <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-x-2 gap-y-1.5">
+                      <div
+                        className="w-full sm:w-auto min-w-0 sm:flex-1 cursor-pointer"
+                        onClick={() => setExpandedGoalId(isExpanded ? null : goal.id)}
+                      >
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                          <span className="text-[13px] font-semibold text-[var(--text-primary)] leading-snug sm:truncate">
                             {goal.title}
                           </span>
                           {goal.targetDate && (
@@ -657,14 +670,21 @@ export function GoalsCard(props: {
                             </span>
                           )}
                         </div>
-                        {goal.description && (
-                          <p className="text-[11.5px] text-[var(--text-muted)] truncate mt-0.5">
+                        {goal.description && !isExpanded && (
+                          <p className="text-[11.5px] text-[var(--text-muted)] line-clamp-2 sm:truncate mt-0.5">
                             {goal.description}
                           </p>
                         )}
+                        <div className="expand-grid" data-open={isExpanded ? 'true' : 'false'}>
+                          <div className="expand-grid-inner">
+                            <p className="text-[11.5px] text-[var(--text-secondary)] leading-relaxed pt-1">
+                              {goal.description || 'No description added yet.'}
+                            </p>
+                          </div>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-0.5 shrink-0">
+                      <div className="w-full sm:w-auto flex items-center justify-end gap-0.5 shrink-0">
                         <button
                           type="button"
                           aria-label={`Complete "${goal.title}"`}

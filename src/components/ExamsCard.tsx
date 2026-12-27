@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
 import { Archive, ArchiveRestore, ArrowUpRight, Calendar, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   formatExamCountdown,
@@ -8,8 +8,10 @@ import {
   getLocalDateKey,
   parseLocalDate,
 } from '../lib/date';
-import { gsap, useGSAP } from '../lib/gsapSetup';
+import { Flip, gsap, prefersReducedMotion, useGSAP } from '../lib/gsapSetup';
+import { attachVelocityTilt, useMagneticRef } from '../lib/interactions';
 import type { Exam } from '../types';
+import { AnimatedNumber } from './AnimatedNumber';
 
 function getTomorrowDateKey(): string {
   const tomorrow = new Date();
@@ -196,9 +198,25 @@ export function ExamsCard(props: {
   const [showArchived, setShowArchived] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [todayKey, setTodayKey] = useState<string>(() => getLocalDateKey());
   const listRef = useRef<HTMLUListElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const addBtnRef = useMagneticRef<HTMLButtonElement>({ strength: 0.24, maxPx: 5 });
+  const flipStateRef = useRef<Flip.FlipState | null>(null);
   const lastSignalRef = useRef(openComposerSignal);
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    return attachVelocityTilt(card, { maxDeg: 1.5, perspective: 1200 });
+  }, []);
+
+  const captureFlip = (): void => {
+    if (prefersReducedMotion() || !listRef.current) return;
+    const rows = listRef.current.querySelectorAll('[data-exam-row]');
+    if (rows.length > 0) flipStateRef.current = Flip.getState(rows);
+  };
 
   useEffect(() => {
     if (openComposerSignal !== lastSignalRef.current) {
@@ -268,30 +286,29 @@ export function ExamsCard(props: {
 
   const listSignature = visibleItems.map((v) => v.exam.id).join('|');
 
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.from('[data-exam-row]', {
-          x: -6,
-          autoAlpha: 0,
-          duration: 0.28,
-          stagger: 0.035,
-          ease: 'focusEase',
-          clearProps: 'transform,opacity,visibility',
-        });
+  useLayoutEffect(() => {
+    const state = flipStateRef.current;
+    flipStateRef.current = null;
+    if (!state || !listRef.current || prefersReducedMotion()) return;
+    const rows = Array.from(listRef.current.querySelectorAll<HTMLElement>('[data-exam-row]'));
+    if (rows.length > 0) {
+      Flip.from(state, {
+        targets: rows,
+        duration: 0.34,
+        ease: 'focusEase',
+        simple: true,
+        prune: true,
       });
-      return () => mm.revert();
-    },
-    { dependencies: [showArchived, listSignature], scope: listRef }
-  );
+    }
+  }, [listSignature]);
 
   return (
     <section
+      ref={cardRef}
       aria-label="Exams"
-      className="arch-card flex flex-col flex-1 min-h-0 h-full overflow-hidden"
+      className="relative arch-card flex flex-col flex-1 min-h-0 h-full overflow-hidden"
     >
-      <div className="px-4 py-3 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2 shrink-0">
+      <div className="relative z-10 px-4 py-3 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           {onOpen ? (
             <button
@@ -313,10 +330,10 @@ export function ExamsCard(props: {
             </h2>
           )}
           <span
-            className="font-mono-tabular text-[11px] text-[var(--text-muted)] px-1.5 py-0.5 rounded-[var(--radius-ctrl)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)]"
+            className="text-[11px] text-[var(--text-muted)] px-1.5 py-0.5 rounded-[var(--radius-ctrl)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)]"
             aria-label={`${upcomingCount} upcoming exams`}
           >
-            {upcomingCount}
+            <AnimatedNumber value={upcomingCount} />
           </span>
         </div>
 
@@ -341,6 +358,7 @@ export function ExamsCard(props: {
           )}
 
           <button
+            ref={addBtnRef}
             type="button"
             onClick={() => {
               if (composerOpen) {
@@ -354,7 +372,13 @@ export function ExamsCard(props: {
             aria-expanded={composerOpen}
             className="btn-press h-7 px-2.5 rounded-[var(--radius-ctrl)] inline-flex items-center gap-1 border border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-elevated)] text-[12px] font-medium text-[var(--text-primary)] whitespace-nowrap cursor-pointer"
           >
-            <Plus size={13} strokeWidth={1.75} aria-hidden="true" />
+            <Plus
+              size={13}
+              strokeWidth={1.75}
+              aria-hidden="true"
+              className="transition-transform duration-200 ease-[var(--ease-out)]"
+              style={{ transform: composerOpen ? 'rotate(45deg)' : 'rotate(0deg)' }}
+            />
             <span>Add</span>
           </button>
         </div>
@@ -368,6 +392,7 @@ export function ExamsCard(props: {
             initialNotes=""
             submitLabel="Save"
             onSubmit={(data) => {
+              captureFlip();
               onAdd(data);
               setComposerOpen(false);
             }}
@@ -420,6 +445,7 @@ export function ExamsCard(props: {
                       initialNotes={exam.notes ?? ''}
                       submitLabel="Save"
                       onSubmit={(data) => {
+                        captureFlip();
                         onUpdate(exam.id, data);
                         setEditingId(null);
                       }}
@@ -432,54 +458,70 @@ export function ExamsCard(props: {
               const urgency = days === null ? 'upcoming' : getExamUrgency(days);
               const isPassed = days !== null && days < 0;
               const countdownText = days !== null ? formatExamCountdown(days) : exam.date;
+              const isExpanded = expandedId === exam.id;
 
               return (
                 <li
                   key={exam.id}
                   data-exam-row=""
-                  className="group flex items-center justify-between gap-2 px-2 py-2 hover:bg-[var(--bg-elevated)]/65 transition-[background-color] duration-150"
+                  onClick={() => setExpandedId(isExpanded ? null : exam.id)}
+                  className="group flex flex-col px-2 py-2 hover:bg-[var(--bg-elevated)]/65 transition-[background-color] duration-150 cursor-pointer"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div
-                      className={`text-[12.5px] font-medium line-clamp-2 sm:truncate ${
-                        isPassed || exam.archived
-                          ? 'text-[var(--text-secondary)]'
-                          : 'text-[var(--text-primary)]'
-                      }`}
-                      title={exam.subject}
-                    >
-                      {exam.subject}
-                    </div>
-                    <div className="font-mono-tabular text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
-                      {formatShortLocalDate(exam.date)}
-                      {exam.notes ? ` · ${exam.notes}` : ''}
-                    </div>
-                  </div>
-
-                  <div className="shrink-0 flex items-center gap-1">
-                    <div className="row-actions flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setComposerOpen(false);
-                          setEditingId(exam.id);
-                        }}
-                        aria-label={`Edit ${exam.subject}`}
-                        title="Edit"
-                        className="btn-press w-7 h-7 sm:w-6 sm:h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className={`text-[12.5px] font-medium line-clamp-2 sm:truncate ${
+                          isPassed || exam.archived
+                            ? 'text-[var(--text-secondary)]'
+                            : 'text-[var(--text-primary)]'
+                        }`}
+                        title={exam.subject}
                       >
-                        <Pencil size={12} strokeWidth={1.5} aria-hidden="true" />
-                      </button>
+                        {exam.subject}
+                      </div>
+                      <div
+                        className={`font-mono-tabular text-[11px] text-[var(--text-muted)] mt-0.5 ${
+                          onOpen ? 'truncate' : 'line-clamp-2 sm:truncate'
+                        }`}
+                      >
+                        {formatShortLocalDate(exam.date)}
+                        {exam.notes ? ` · ${exam.notes}` : ''}
+                      </div>
+                    </div>
 
-                      {!isPassed && (
+                    <div
+                      className="shrink-0 flex items-center gap-1"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="flex items-center gap-0.5">
                         <button
                           type="button"
-                          onClick={() => onToggleArchive(exam.id)}
+                          onClick={() => {
+                            setComposerOpen(false);
+                            setEditingId(exam.id);
+                          }}
+                          aria-label={`Edit ${exam.subject}`}
+                          title="Edit"
+                          className="row-actions btn-press w-7 h-7 sm:w-6 sm:h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                        >
+                          <Pencil size={12} strokeWidth={1.5} aria-hidden="true" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            captureFlip();
+                            onToggleArchive(exam.id);
+                          }}
                           aria-label={
                             exam.archived ? `Unarchive ${exam.subject}` : `Archive ${exam.subject}`
                           }
                           title={exam.archived ? 'Unarchive' : 'Archive'}
-                          className="btn-press w-7 h-7 sm:w-6 sm:h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                          className={`${
+                            isPassed
+                              ? 'text-[var(--text-secondary)]'
+                              : 'row-actions text-[var(--text-muted)]'
+                          } btn-press w-7 h-7 sm:w-6 sm:h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer`}
                         >
                           {exam.archived ? (
                             <ArchiveRestore size={12} strokeWidth={1.5} aria-hidden="true" />
@@ -487,42 +529,54 @@ export function ExamsCard(props: {
                             <Archive size={12} strokeWidth={1.5} aria-hidden="true" />
                           )}
                         </button>
-                      )}
 
-                      <button
-                        type="button"
-                        onClick={() => onDelete(exam.id)}
-                        aria-label={`Delete ${exam.subject}`}
-                        title="Delete"
-                        className="btn-press w-7 h-7 sm:w-6 sm:h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--rose)] hover:bg-[var(--rose-soft)] cursor-pointer"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            captureFlip();
+                            onDelete(exam.id);
+                          }}
+                          aria-label={`Delete ${exam.subject}`}
+                          title="Delete"
+                          className="row-actions btn-press w-7 h-7 sm:w-6 sm:h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--rose)] hover:bg-[var(--rose-soft)] cursor-pointer"
+                        >
+                          <Trash2 size={12} strokeWidth={1.5} aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <span
+                        className={`font-mono-tabular text-[11px] font-semibold px-2 py-0.5 rounded-[var(--radius-pill)] border whitespace-nowrap ${URGENCY_BADGE_CLASSES[urgency]}`}
                       >
-                        <Trash2 size={12} strokeWidth={1.5} aria-hidden="true" />
-                      </button>
+                        {countdownText}
+                      </span>
                     </div>
+                  </div>
 
-                    {isPassed && (
-                      <button
-                        type="button"
-                        onClick={() => onToggleArchive(exam.id)}
-                        aria-label={
-                          exam.archived ? `Unarchive ${exam.subject}` : `Archive ${exam.subject}`
-                        }
-                        title={exam.archived ? 'Unarchive' : 'Archive'}
-                        className="btn-press w-7 h-7 sm:w-6 sm:h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                  {/* Expanding exam details drawer */}
+                  <div className="expand-grid" data-open={isExpanded ? 'true' : 'false'}>
+                    <div className="expand-grid-inner">
+                      <div
+                        className="mt-2 pt-2 border-t border-[var(--border-hairline)]/60 flex flex-col gap-1.5 text-[11.5px]"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        {exam.archived ? (
-                          <ArchiveRestore size={12} strokeWidth={1.5} aria-hidden="true" />
-                        ) : (
-                          <Archive size={12} strokeWidth={1.5} aria-hidden="true" />
-                        )}
-                      </button>
-                    )}
-
-                    <span
-                      className={`font-mono-tabular text-[11px] font-semibold px-2 py-0.5 rounded-[var(--radius-pill)] border whitespace-nowrap ${URGENCY_BADGE_CLASSES[urgency]}`}
-                    >
-                      {countdownText}
-                    </span>
+                        <p className="text-[var(--text-secondary)] leading-relaxed">
+                          {exam.notes || 'No syllabus notes added yet.'}
+                        </p>
+                        <div className="flex items-center justify-between gap-2 text-[var(--text-muted)]">
+                          <span className="font-mono-tabular">Date: {exam.date}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setComposerOpen(false);
+                              setEditingId(exam.id);
+                            }}
+                            className="emil-press h-6 px-2 rounded-full border border-[var(--border-hairline)] hover:border-[var(--border-hover)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </li>
               );

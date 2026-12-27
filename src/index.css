@@ -1,5 +1,3 @@
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/jetbrains-mono';
 @import 'tailwindcss';
 
 /* ============================================================================
@@ -462,7 +460,6 @@
 }
 
 .roadmap-popover {
-  transform-origin: bottom center;
   opacity: 1;
   transform: translateY(0) scale(1);
   transition:
@@ -482,7 +479,6 @@
 }
 
 .emil-popover {
-  transform-origin: top right;
   opacity: 1;
   transform: translateY(0) scale(1);
   filter: blur(0px);
@@ -603,5 +599,248 @@
   textarea,
   select {
     font-size: 16px;
+  }
+
+  .touch-hit {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .touch-hit-h {
+    min-height: 40px;
+  }
+}
+
+.fine-pointer-only {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fine-pointer-only {
+    display: inline;
+  }
+}
+
+/* ============================================================================
+   Micro-interactions: toggle squash, skeleton handoff, button-to-progress
+   ============================================================================ */
+
+.toggle-squash-track {
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+
+.toggle-squash-track:active {
+  transform: scale(0.95);
+}
+
+.toggle-squash-thumb {
+  transition: transform 220ms cubic-bezier(0.34, 1.45, 0.64, 1),
+    width 180ms cubic-bezier(0.34, 1.45, 0.64, 1),
+    background-color 180ms ease;
+}
+
+.toggle-squash-track:active .toggle-squash-thumb,
+.toggle-squash-track[data-squashing="true"] .toggle-squash-thumb {
+  width: 19px;
+}
+
+.toggle-squash-track:active .toggle-squash-thumb {
+  transform: translateX(var(--thumb-x, 2px)) scaleY(0.86);
+}
+
+@keyframes check-squash {
+  0% {
+    transform: scale(0.82);
+  }
+  55% {
+    transform: scaleX(1.15) scaleY(0.88);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.toggle-squash-check {
+  transition: transform 150ms cubic-bezier(0.34, 1.45, 0.64, 1),
+    background-color 160ms ease, border-color 160ms ease;
+}
+
+.toggle-squash-check:active {
+  transform: scaleX(1.14) scaleY(0.84);
+}
+
+.toggle-squash-check[aria-checked="true"] {
+  animation: check-squash 240ms cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+@keyframes skeleton-sweep {
+  0% {
+    background-position: 180% 0;
+  }
+  100% {
+    background-position: -80% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--bg-elevated) 78%, transparent) 25%,
+    color-mix(in srgb, var(--border-hover) 40%, var(--bg-elevated)) 50%,
+    color-mix(in srgb, var(--bg-elevated) 78%, transparent) 75%
+  );
+  background-size: 240% 100%;
+  animation: skeleton-sweep 950ms linear infinite;
+}
+
+.handoff-content {
+  transition: opacity 220ms var(--ease-out), filter 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+}
+
+.handoff-content[data-handoff="loading"] {
+  opacity: 0.48;
+  filter: blur(2.5px);
+  transform: translateY(3px);
+}
+
+.handoff-content[data-handoff="ready"] {
+  opacity: 1;
+  filter: blur(0px);
+  transform: translateY(0);
+}
+
+.btn-progress-sweep {
+  transform-origin: left center;
+  transition: transform 220ms var(--ease-out), opacity 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle-squash-track:active,
+  .toggle-squash-check:active,
+  .toggle-squash-check[aria-checked="true"] {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .skeleton-shimmer {
+    animation: none !important;
+  }
+
+  .handoff-content[data-handoff="loading"] {
+    filter: none !important;
+    transform: none !important;
+  }
+}
+
+/* ============================================================================
+   Handcrafted craft set: expanding cards/buttons, icon morph, undo
+   ============================================================================ */
+
+.expand-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 220ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+
+.expand-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.expand-grid-inner {
+  overflow: hidden;
+}
+
+.expand-btn {
+  position: relative;
+}
+
+.expand-btn-label {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translate(-50%, 4px);
+  padding: 3px 8px;
+  border-radius: 6px;
+  background-color: rgba(10, 16, 32, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .expand-btn:hover .expand-btn-label,
+  .expand-btn:focus-visible .expand-btn-label {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.icon-morph-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.icon-morph-item {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 200ms var(--ease-out), opacity 180ms var(--ease-out),
+    filter 180ms var(--ease-out);
+}
+
+.icon-morph-item[data-active="true"] {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  filter: blur(0px);
+}
+
+.icon-morph-item[data-active="false"] {
+  opacity: 0;
+  transform: scale(0.6) rotate(-35deg);
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.undo-toast-enter {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0px);
+  transition: opacity 220ms var(--ease-out), transform 240ms cubic-bezier(0.34, 1.32, 0.64, 1),
+    filter 200ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(16px) scale(0.95);
+    filter: blur(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expand-grid,
+  .expand-btn-label,
+  .icon-morph-item,
+  .undo-toast-enter {
+    transition-duration: 0.01ms !important;
+  }
+
+  .undo-toast-enter {
+    transform: translateY(0) !important;
+    filter: none !important;
   }
 }

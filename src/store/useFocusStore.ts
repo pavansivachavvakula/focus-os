@@ -55,6 +55,8 @@ export type FocusAction =
   | { type: 'TOGGLE_TASK'; id: string }
   | { type: 'UPDATE_TASK_TITLE'; id: string; title: string }
   | { type: 'UPDATE_TASK_PRIORITY'; id: string; priority: Priority }
+  | { type: 'REORDER_TASK'; sourceId: string; targetId: string; targetPriority?: Priority }
+  | { type: 'RESTORE_SNAPSHOT'; snapshot: FocusOSState }
   | { type: 'DELETE_TASK'; id: string }
   | { type: 'CLEAR_COMPLETED_TASKS' }
   | { type: 'PIN_TASK'; id: string | null }
@@ -212,6 +214,30 @@ export function focusReducer(state: FocusOSState, action: FocusAction): FocusOSS
       });
       return found && changed ? { ...state, tasks } : state;
     }
+
+    case 'REORDER_TASK': {
+      const sourceIndex = state.tasks.findIndex((task) => task.id === action.sourceId);
+      const targetIndex = state.tasks.findIndex((task) => task.id === action.targetId);
+      if (sourceIndex === -1 || targetIndex === -1) return state;
+      const sourceTask = state.tasks[sourceIndex];
+      if (!sourceTask) return state;
+      const nextPriority = action.targetPriority ?? sourceTask.priority;
+      if (action.sourceId === action.targetId && sourceTask.priority === nextPriority) {
+        return state;
+      }
+      const nextTasks = [...state.tasks];
+      nextTasks.splice(sourceIndex, 1);
+      const updatedTask: Task =
+        nextPriority !== sourceTask.priority
+          ? { ...sourceTask, priority: nextPriority }
+          : sourceTask;
+      const insertIndex = sourceIndex < targetIndex ? targetIndex : targetIndex;
+      nextTasks.splice(insertIndex, 0, updatedTask);
+      return { ...state, tasks: nextTasks };
+    }
+
+    case 'RESTORE_SNAPSHOT':
+      return { ...action.snapshot, theme: state.theme };
 
     case 'DELETE_TASK': {
       const tasks = state.tasks.filter((task) => task.id !== action.id);
@@ -566,10 +592,18 @@ export function focusReducer(state: FocusOSState, action: FocusAction): FocusOSS
   }
 }
 
+export interface UndoEntry {
+  id: number;
+  label: string;
+  snapshot: FocusOSState;
+}
+
 export function useFocusStore() {
   const [state, setState] = useState<FocusOSState>(() => loadState());
   const [storageWarning, setStorageWarning] = useState(false);
+  const [undoEntry, setUndoEntry] = useState<UndoEntry | null>(null);
   const stateRef = useRef<FocusOSState>(state);
+  const undoIdRef = useRef(0);
   stateRef.current = state;
 
   useEffect(() => {
@@ -580,13 +614,30 @@ export function useFocusStore() {
     }
   }, [state.theme]);
 
-  const dispatch = useCallback((action: FocusAction) => {
-    const next = focusReducer(stateRef.current, action);
-    if (next === stateRef.current) return;
+  const dispatch = useCallback((action: FocusAction, undoLabel?: string) => {
+    const prev = stateRef.current;
+    const next = focusReducer(prev, action);
+    if (next === prev) return;
+    if (undoLabel) {
+      undoIdRef.current += 1;
+      setUndoEntry({ id: undoIdRef.current, label: undoLabel, snapshot: prev });
+    }
     stateRef.current = next;
     const saved = saveState(next);
     setStorageWarning(!saved);
     setState(next);
+  }, []);
+
+  const undoLastAction = useCallback(() => {
+    setUndoEntry((current) => {
+      if (!current) return null;
+      dispatch({ type: 'RESTORE_SNAPSHOT', snapshot: current.snapshot });
+      return null;
+    });
+  }, [dispatch]);
+
+  const dismissUndo = useCallback(() => {
+    setUndoEntry(null);
   }, []);
 
   const setTheme = useCallback(
@@ -617,9 +668,17 @@ export function useFocusStore() {
     (id: string, priority: Priority) => dispatch({ type: 'UPDATE_TASK_PRIORITY', id, priority }),
     [dispatch],
   );
-  const deleteTask = useCallback((id: string) => dispatch({ type: 'DELETE_TASK', id }), [dispatch]);
+  const reorderTask = useCallback(
+    (sourceId: string, targetId: string, targetPriority?: Priority) =>
+      dispatch({ type: 'REORDER_TASK', sourceId, targetId, targetPriority }),
+    [dispatch],
+  );
+  const deleteTask = useCallback(
+    (id: string) => dispatch({ type: 'DELETE_TASK', id }, 'Task deleted'),
+    [dispatch],
+  );
   const clearCompletedTasks = useCallback(
-    () => dispatch({ type: 'CLEAR_COMPLETED_TASKS' }),
+    () => dispatch({ type: 'CLEAR_COMPLETED_TASKS' }, 'Completed tasks cleared'),
     [dispatch],
   );
   const pinTask = useCallback((id: string | null) => dispatch({ type: 'PIN_TASK', id }), [dispatch]);
@@ -638,7 +697,10 @@ export function useFocusStore() {
     (id: string) => dispatch({ type: 'TOGGLE_ARCHIVE_EXAM', id }),
     [dispatch],
   );
-  const deleteExam = useCallback((id: string) => dispatch({ type: 'DELETE_EXAM', id }), [dispatch]);
+  const deleteExam = useCallback(
+    (id: string) => dispatch({ type: 'DELETE_EXAM', id }, 'Exam deleted'),
+    [dispatch],
+  );
 
   const addGoal = useCallback(
     (goal: { title: string; description?: string; status: GoalStatus; targetDate?: string }) =>
@@ -658,7 +720,10 @@ export function useFocusStore() {
     (id: string, status: GoalStatus) => dispatch({ type: 'SET_GOAL_STATUS', id, status }),
     [dispatch],
   );
-  const deleteGoal = useCallback((id: string) => dispatch({ type: 'DELETE_GOAL', id }), [dispatch]);
+  const deleteGoal = useCallback(
+    (id: string) => dispatch({ type: 'DELETE_GOAL', id }, 'Goal deleted'),
+    [dispatch],
+  );
 
   const updatePomodoroConfig = useCallback(
     (patch: Partial<PomodoroConfig>) => dispatch({ type: 'UPDATE_POMODORO_CONFIG', patch }),
@@ -681,7 +746,7 @@ export function useFocusStore() {
     [dispatch],
   );
   const resetRoadmapProgress = useCallback(
-    (nodeIds: string[]) => dispatch({ type: 'RESET_ROADMAP_PROGRESS', nodeIds }),
+    (nodeIds: string[]) => dispatch({ type: 'RESET_ROADMAP_PROGRESS', nodeIds }, 'Roadmap progress reset'),
     [dispatch],
   );
   const addCustomRoadmap = useCallback(
@@ -711,7 +776,7 @@ export function useFocusStore() {
     [dispatch],
   );
   const deleteCustomRoadmap = useCallback(
-    (roadmapId: string) => dispatch({ type: 'DELETE_CUSTOM_ROADMAP', roadmapId }),
+    (roadmapId: string) => dispatch({ type: 'DELETE_CUSTOM_ROADMAP', roadmapId }, 'Roadmap deleted'),
     [dispatch],
   );
   const deleteCustomRoadmapMilestone = useCallback(
@@ -727,6 +792,9 @@ export function useFocusStore() {
     state,
     storageWarning,
     isEmpty,
+    undoEntry,
+    undoLastAction,
+    dismissUndo,
     setTheme,
     toggleTheme,
     loadExampleData,
@@ -735,6 +803,7 @@ export function useFocusStore() {
     toggleTask,
     updateTaskTitle,
     updateTaskPriority,
+    reorderTask,
     deleteTask,
     clearCompletedTasks,
     pinTask,

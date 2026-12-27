@@ -13,6 +13,7 @@ import {
 import { playCompletionChime, unlockAudio } from '../lib/audio';
 import { burstFromElement } from '../lib/burst';
 import { gsap, prefersReducedMotion, useGSAP } from '../lib/gsapSetup';
+import { attachMagnetic, attachVelocityTilt, useMagneticRef, useVelocityTiltRef } from '../lib/interactions';
 import { formatClock, getDurationMs, getLiveRemainingMs } from '../lib/pomodoro';
 import type {
   PomodoroConfig,
@@ -20,6 +21,7 @@ import type {
   PomodoroSessionState,
   Task,
 } from '../types';
+import { AnimatedNumber } from './AnimatedNumber';
 import { SegmentedControl } from './SegmentedControl';
 
 const MODE_OPTIONS: ReadonlyArray<{ value: PomodoroMode; label: string }> = [
@@ -87,6 +89,8 @@ export function PomodoroCard(props: {
   const [shortDraft, setShortDraft] = useState(() => String(config.shortBreakMin));
   const [longDraft, setLongDraft] = useState(() => String(config.longBreakMin));
   const [configError, setConfigError] = useState<string | null>(null);
+  const [squashingSwitch, setSquashingSwitch] = useState<'auto' | 'sound' | null>(null);
+  const [savePhase, setSavePhase] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   const popoverId = useId();
   const focusInputId = useId();
@@ -105,6 +109,32 @@ export function PomodoroCard(props: {
   const modeLabelRef = useRef<HTMLSpanElement>(null);
   const markDoneBtnRef = useRef<HTMLButtonElement>(null);
   const prevModeRef = useRef<PomodoroMode>(session.mode);
+  const squashTimerRef = useRef<number | null>(null);
+  const saveTimersRef = useRef<number[]>([]);
+
+  const primaryBtnRef = useMagneticRef<HTMLButtonElement>({ strength: 0.24, maxPx: 6 });
+  const resetBtnRef = useMagneticRef<HTMLButtonElement>({ strength: 0.28, maxPx: 5 });
+  const skipBtnRef = useMagneticRef<HTMLButtonElement>({ strength: 0.28, maxPx: 5 });
+  const pinnedCardRef = useVelocityTiltRef<HTMLDivElement>({ maxDeg: 5, perspective: 800 });
+
+  useEffect(() => {
+    const dial = dialWrapRef.current;
+    if (!dial) return;
+    return attachVelocityTilt(dial, { maxDeg: 4.5, perspective: 800 });
+  }, []);
+
+  useEffect(() => {
+    const btn = markDoneBtnRef.current;
+    if (!btn) return;
+    return attachMagnetic(btn, { strength: 0.22, maxPx: 5 });
+  }, [pinnedTask?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (squashTimerRef.current !== null) window.clearTimeout(squashTimerRef.current);
+      for (const id of saveTimersRef.current) window.clearTimeout(id);
+    };
+  }, []);
 
   useEffect(() => {
     onSyncMidnightRef.current = onSyncMidnight;
@@ -209,19 +239,37 @@ export function PomodoroCard(props: {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [session.status, onPause, onStart]);
 
+  const closeSettings = (): void => {
+    const el = popoverRef.current;
+    if (!el || prefersReducedMotion()) {
+      setSettingsOpen(false);
+      return;
+    }
+    gsap.killTweensOf(el);
+    gsap.to(el, {
+      scale: 0.96,
+      autoAlpha: 0,
+      duration: 0.14,
+      ease: 'power2.out',
+      transformOrigin: 'top right',
+      overwrite: 'auto',
+      onComplete: () => setSettingsOpen(false),
+    });
+  };
+
   // Settings popover outside/Escape close
   useEffect(() => {
     if (!settingsOpen) return;
     const onPointerDown = (e: PointerEvent): void => {
       const container = settingsContainerRef.current;
       if (container && e.target instanceof Node && !container.contains(e.target)) {
-        setSettingsOpen(false);
+        closeSettings();
       }
     };
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        setSettingsOpen(false);
+        closeSettings();
         settingsTriggerRef.current?.focus();
       }
     };
@@ -260,31 +308,55 @@ export function PomodoroCard(props: {
     { dependencies: [session.mode] }
   );
 
-  // Settings popover animation
+  // Settings popover origin-aware open animation
   useGSAP(
     () => {
       if (!settingsOpen || !popoverRef.current || prefersReducedMotion()) return;
+      gsap.killTweensOf(popoverRef.current);
       gsap.fromTo(
         popoverRef.current,
-        { scale: 0.93, y: -6, autoAlpha: 0, transformOrigin: 'top right' },
-        { scale: 1, y: 0, autoAlpha: 1, duration: 0.22, ease: 'snapPop', clearProps: 'transform' }
+        { scale: 0.94, y: -6, autoAlpha: 0, filter: 'blur(2px)', transformOrigin: 'top right' },
+        {
+          scale: 1,
+          y: 0,
+          autoAlpha: 1,
+          filter: 'blur(0px)',
+          duration: 0.22,
+          ease: 'snapPop',
+          overwrite: 'auto',
+          clearProps: 'transform,filter',
+        }
       );
     },
     { dependencies: [settingsOpen] }
   );
 
+  const pulseSwitchSquash = (key: 'auto' | 'sound'): void => {
+    if (prefersReducedMotion()) return;
+    setSquashingSwitch(key);
+    if (squashTimerRef.current !== null) window.clearTimeout(squashTimerRef.current);
+    squashTimerRef.current = window.setTimeout(() => {
+      squashTimerRef.current = null;
+      setSquashingSwitch(null);
+    }, 220);
+  };
+
   const toggleSettings = (): void => {
-    if (!settingsOpen) {
-      setFocusDraft(String(config.focusMin));
-      setShortDraft(String(config.shortBreakMin));
-      setLongDraft(String(config.longBreakMin));
-      setConfigError(null);
+    if (settingsOpen) {
+      closeSettings();
+      return;
     }
-    setSettingsOpen((open) => !open);
+    setFocusDraft(String(config.focusMin));
+    setShortDraft(String(config.shortBreakMin));
+    setLongDraft(String(config.longBreakMin));
+    setConfigError(null);
+    setSavePhase('idle');
+    setSettingsOpen(true);
   };
 
   const handleSaveDurations = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
+    if (savePhase !== 'idle') return;
     const focusMin = parseMinutes(focusDraft);
     const shortBreakMin = parseMinutes(shortDraft);
     const longBreakMin = parseMinutes(longDraft);
@@ -294,8 +366,22 @@ export function PomodoroCard(props: {
     }
     setConfigError(null);
     onConfigChange({ focusMin, shortBreakMin, longBreakMin });
-    setSettingsOpen(false);
-    settingsTriggerRef.current?.focus();
+    if (prefersReducedMotion()) {
+      setSettingsOpen(false);
+      settingsTriggerRef.current?.focus();
+      return;
+    }
+    setSavePhase('saving');
+    const t1 = window.setTimeout(() => {
+      setSavePhase('saved');
+      const t2 = window.setTimeout(() => {
+        setSavePhase('idle');
+        closeSettings();
+        settingsTriggerRef.current?.focus();
+      }, 140);
+      saveTimersRef.current.push(t2);
+    }, 240);
+    saveTimersRef.current.push(t1);
   };
 
   const handlePrimaryAction = (): void => {
@@ -347,7 +433,7 @@ export function PomodoroCard(props: {
           <button
             type="button"
             onClick={() => {
-              setSettingsOpen(false);
+              closeSettings();
               settingsTriggerRef.current?.focus();
             }}
             aria-label="Close timer settings"
@@ -436,16 +522,21 @@ export function PomodoroCard(props: {
               type="button"
               role="switch"
               aria-checked={config.autoStartBreaks}
-              onClick={() => onConfigChange({ autoStartBreaks: !config.autoStartBreaks })}
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-[background-color,border-color] duration-150 cursor-pointer ${
+              data-squashing={squashingSwitch === 'auto' ? 'true' : 'false'}
+              onClick={() => {
+                pulseSwitchSquash('auto');
+                onConfigChange({ autoStartBreaks: !config.autoStartBreaks });
+              }}
+              className={`toggle-squash-track relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border cursor-pointer ${
                 config.autoStartBreaks
                   ? 'bg-[var(--accent)] border-[var(--accent)]'
                   : 'bg-[var(--bg-canvas)] border-[var(--border-hover)]'
               }`}
+              style={{ ['--thumb-x' as string]: config.autoStartBreaks ? '18px' : '2px' }}
             >
               <span
                 aria-hidden="true"
-                className={`inline-block h-3.5 w-3.5 rounded-full transition-[transform] duration-150 ${
+                className={`toggle-squash-thumb inline-block h-3.5 w-3.5 rounded-full ${
                   config.autoStartBreaks
                     ? 'translate-x-[18px] bg-[var(--accent-ink)]'
                     : 'translate-x-[2px] bg-[var(--text-secondary)]'
@@ -466,20 +557,23 @@ export function PomodoroCard(props: {
               type="button"
               role="switch"
               aria-checked={config.soundEnabled}
+              data-squashing={squashingSwitch === 'sound' ? 'true' : 'false'}
               onClick={() => {
                 const next = !config.soundEnabled;
                 if (next) unlockAudio();
+                pulseSwitchSquash('sound');
                 onConfigChange({ soundEnabled: next });
               }}
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-[background-color,border-color] duration-150 cursor-pointer ${
+              className={`toggle-squash-track relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border cursor-pointer ${
                 config.soundEnabled
                   ? 'bg-[var(--accent)] border-[var(--accent)]'
                   : 'bg-[var(--bg-canvas)] border-[var(--border-hover)]'
               }`}
+              style={{ ['--thumb-x' as string]: config.soundEnabled ? '18px' : '2px' }}
             >
               <span
                 aria-hidden="true"
-                className={`inline-block h-3.5 w-3.5 rounded-full transition-[transform] duration-150 ${
+                className={`toggle-squash-thumb inline-block h-3.5 w-3.5 rounded-full ${
                   config.soundEnabled
                     ? 'translate-x-[18px] bg-[var(--accent-ink)]'
                     : 'translate-x-[2px] bg-[var(--text-secondary)]'
@@ -493,7 +587,7 @@ export function PomodoroCard(props: {
           <button
             type="button"
             onClick={() => {
-              setSettingsOpen(false);
+              closeSettings();
               settingsTriggerRef.current?.focus();
             }}
             className="btn-press h-7 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] hover:border-[var(--border-hover)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
@@ -502,9 +596,29 @@ export function PomodoroCard(props: {
           </button>
           <button
             type="submit"
-            className="btn-press h-7 px-3 rounded-[var(--radius-ctrl)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[12px] font-semibold text-[var(--accent-ink)] cursor-pointer"
+            disabled={savePhase !== 'idle'}
+            className={`btn-press relative overflow-hidden h-7 px-3 rounded-[var(--radius-ctrl)] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:cursor-default ${
+              savePhase === 'saved'
+                ? 'bg-[var(--emerald)] text-white'
+                : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)]'
+            }`}
           >
-            Save
+            <span
+              aria-hidden="true"
+              className="btn-progress-sweep pointer-events-none absolute inset-0 bg-white/25"
+              style={{
+                transform: `scaleX(${savePhase === 'idle' ? 0 : 1})`,
+                opacity: savePhase === 'idle' ? 0 : 1,
+              }}
+            />
+            {savePhase === 'saved' ? (
+              <>
+                <Check size={12.5} strokeWidth={2.5} className="relative z-10" aria-hidden="true" />
+                <span className="relative z-10">Saved</span>
+              </>
+            ) : (
+              <span className="relative z-10">Save</span>
+            )}
           </button>
         </div>
       </form>
@@ -614,7 +728,7 @@ export function PomodoroCard(props: {
                 {formatClock(displayMs)}
               </div>
               <span className="mt-2 font-mono-tabular text-[12px] text-white/80">
-                {session.completedToday} today
+                <AnimatedNumber value={session.completedToday} /> today
               </span>
               <div
                 className="mt-2.5 flex items-center gap-1.5"
@@ -638,46 +752,70 @@ export function PomodoroCard(props: {
 
           <div className="mt-6 flex items-center justify-center gap-2.5">
             <button
+              ref={primaryBtnRef}
               type="button"
               onClick={handlePrimaryAction}
-              className="emil-press h-11 sm:h-10 min-w-[112px] px-5 rounded-full bg-white hover:bg-white/95 text-[#1D4ED8] text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(255,255,255,0.26)] cursor-pointer"
+              className="emil-press relative overflow-hidden h-11 sm:h-10 w-[156px] px-4 rounded-full bg-white hover:bg-white/95 text-[#1D4ED8] text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(255,255,255,0.26)] cursor-pointer shrink-0"
             >
-              {isRunning ? (
-                <>
+              {(session.status === 'running' || session.status === 'paused') && (
+                <span
+                  aria-hidden="true"
+                  className="btn-progress-sweep pointer-events-none absolute inset-0 bg-[#1D4ED8]/14"
+                  style={{ transform: `scaleX(${Math.max(0, Math.min(1, 1 - remainingFraction))})` }}
+                />
+              )}
+              <span className="icon-morph-slot relative z-10">
+                <span className="icon-morph-item" data-active={isRunning ? 'true' : 'false'}>
                   <Pause size={15} strokeWidth={2} aria-hidden="true" />
-                  <span>Pause</span>
-                </>
-              ) : (
-                <>
+                </span>
+                <span className="icon-morph-item" data-active={!isRunning ? 'true' : 'false'}>
                   <Play size={15} strokeWidth={2} aria-hidden="true" />
-                  <span>{session.status === 'paused' ? 'Resume' : 'Start'}</span>
-                </>
+                </span>
+              </span>
+              <span className="relative z-10 whitespace-nowrap">
+                {isRunning ? 'Pause' : session.status === 'paused' ? 'Resume' : 'Start'}
+              </span>
+              {(isRunning || session.status === 'paused') && (
+                <span className="relative z-10 w-[4ch] text-right font-mono-tabular text-[11px] opacity-75 shrink-0">
+                  {Math.round((1 - remainingFraction) * 100)}%
+                </span>
               )}
             </button>
 
             <button
+              ref={resetBtnRef}
               type="button"
               onClick={onReset}
               aria-label="Reset timer"
               title="Reset timer"
-              className="emil-press w-11 h-11 sm:w-10 sm:h-10 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center cursor-pointer"
+              className="expand-btn emil-press touch-hit h-11 w-11 sm:h-10 sm:w-10 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 text-white text-[12px] font-medium inline-flex items-center justify-center cursor-pointer shrink-0"
             >
-              <RotateCcw size={15} strokeWidth={1.75} aria-hidden="true" />
+              <RotateCcw size={15} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+              <span className="expand-btn-label" aria-hidden="true">
+                Reset
+              </span>
             </button>
 
             <button
+              ref={skipBtnRef}
               type="button"
               onClick={onSkip}
               aria-label="Skip phase"
               title="Skip phase"
-              className="emil-press w-11 h-11 sm:w-10 sm:h-10 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center cursor-pointer"
+              className="expand-btn emil-press touch-hit h-11 w-11 sm:h-10 sm:w-10 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 text-white text-[12px] font-medium inline-flex items-center justify-center cursor-pointer shrink-0"
             >
-              <SkipForward size={15} strokeWidth={1.75} aria-hidden="true" />
+              <SkipForward size={15} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+              <span className="expand-btn-label" aria-hidden="true">
+                Skip
+              </span>
             </button>
           </div>
         </div>
 
-        <div className="rounded-[12px] border border-white/25 bg-white/10 p-3.5 flex flex-col gap-2.5 backdrop-blur-sm">
+        <div
+          ref={pinnedCardRef}
+          className="rounded-[12px] border border-white/25 bg-white/10 p-3.5 min-h-[128px] flex flex-col justify-center gap-2.5 backdrop-blur-sm"
+        >
           {pinnedTask ? (
             <>
               <div className="flex items-start justify-between gap-2">

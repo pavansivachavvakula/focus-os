@@ -16,6 +16,7 @@ import {
   Wind,
   type LucideIcon,
 } from 'lucide-react';
+import { attachMagnetic, computeOriginFromRect } from '../lib/interactions';
 import {
   getSoundsByCategory,
   SOUNDS,
@@ -50,11 +51,18 @@ export function SoundMenu(): JSX.Element {
   const [volume, setVolume] = useState(55);
   const [muted, setMuted] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [menuOrigin, setMenuOrigin] = useState('top right');
 
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverId = useId();
   const volumeInputId = useId();
+
+  useEffect(() => {
+    const el = triggerRef.current;
+    if (!el) return;
+    return attachMagnetic(el, { strength: 0.24, maxPx: 5 });
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -118,16 +126,28 @@ export function SoundMenu(): JSX.Element {
     soundscapePlayer.setVolume(nextMuted ? 0 : volume / 100);
   };
 
+  const handleToggleOpen = (): void => {
+    if (!open && triggerRef.current) {
+      if (window.innerWidth < 640) {
+        const rect = triggerRef.current.getBoundingClientRect();
+        setMenuOrigin(computeOriginFromRect(rect, 12, window.innerWidth - 24));
+      } else {
+        setMenuOrigin('top right');
+      }
+    }
+    setOpen((v) => !v);
+  };
+
   return (
     <div ref={containerRef} className="relative shrink-0">
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={handleToggleOpen}
         aria-label={activeSound ? `Sounds: playing ${activeSound.label}` : 'Sounds'}
         aria-expanded={open}
         aria-controls={popoverId}
-        className={`emil-press h-9 sm:h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1.5 border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
+        className={`emil-press touch-hit h-9 sm:h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center justify-center gap-1.5 border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
           activeSound
             ? 'border-[var(--accent)]/70 bg-[var(--accent-soft)] text-[var(--text-primary)] shadow-[0_0_12px_rgba(59,130,246,0.28)]'
             : 'border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -155,6 +175,7 @@ export function SoundMenu(): JSX.Element {
           id={popoverId}
           role="dialog"
           aria-label="Focus sounds"
+          style={{ transformOrigin: menuOrigin }}
           className="emil-popover popover-surface fixed left-3 right-3 top-[calc(env(safe-area-inset-top)+56px)] max-h-[calc(100dvh-76px)] overflow-y-auto sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+8px)] sm:max-h-none sm:overflow-visible sm:w-72 z-50 rounded-[14px] border border-[var(--border-hairline)] p-3 flex flex-col gap-3"
         >
           <div className="flex items-center justify-between gap-2">

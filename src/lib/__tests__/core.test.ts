@@ -9,6 +9,11 @@ import {
   parseLocalDate,
 } from '../date';
 import {
+  computeMagneticOffset,
+  computeOriginFromRect,
+  computeVelocityTilt,
+} from '../interactions';
+import {
   completeCurrentPhase,
   formatClock,
   getDurationMs,
@@ -667,5 +672,65 @@ describe('roadmaps data, stats, and reducer', () => {
         ],
       },
     ]);
+  });
+});
+
+describe('interaction math helpers', () => {
+  it('computes magnetic offsets proportionally and clamps to maxPx', () => {
+    expect(computeMagneticOffset(12, -8, 0.25, 6)).toEqual({ x: 3, y: -2 });
+    expect(computeMagneticOffset(100, -100, 0.25, 6)).toEqual({ x: 6, y: -6 });
+    expect(computeMagneticOffset(0, 0, 0.3, 5)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('computes velocity tilt directionally and clamps to maxDeg', () => {
+    expect(computeVelocityTilt(0, 0, 4)).toEqual({ rotateX: -0, rotateY: 0 });
+    expect(computeVelocityTilt(0.5, -0.5, 4)).toEqual({ rotateX: 1.6, rotateY: 1.6 });
+    expect(computeVelocityTilt(5, 5, 4)).toEqual({ rotateX: -4, rotateY: 4 });
+  });
+
+  it('computes origin-aware popover transform-origin clamped inside menu width', () => {
+    expect(computeOriginFromRect({ left: 100, width: 40 }, 12, 300)).toBe('108px top');
+    expect(computeOriginFromRect({ left: 0, width: 10 }, 12, 300)).toBe('16px top');
+    expect(computeOriginFromRect({ left: 400, width: 40 }, 12, 300)).toBe('284px top');
+  });
+});
+
+describe('reorder and undo reducer actions', () => {
+  it('reorders tasks within same priority, across priorities, and ignores unknown ids', () => {
+    const base = createDefaultState(new Date('2026-12-27T09:00:00Z'));
+    let state = focusReducer(base, { type: 'ADD_TASK', id: 'a', title: 'A', priority: 'high', createdAt: 1 });
+    state = focusReducer(state, { type: 'ADD_TASK', id: 'b', title: 'B', priority: 'medium', createdAt: 2 });
+    state = focusReducer(state, { type: 'ADD_TASK', id: 'c', title: 'C', priority: 'low', createdAt: 3 });
+    // order: c, b, a
+    expect(state.tasks.map((t) => t.id)).toEqual(['c', 'b', 'a']);
+
+    const moved = focusReducer(state, {
+      type: 'REORDER_TASK',
+      sourceId: 'c',
+      targetId: 'a',
+      targetPriority: 'high',
+    });
+    expect(moved.tasks.map((t) => t.id)).toEqual(['b', 'a', 'c']);
+    expect(moved.tasks[2]?.priority).toBe('high');
+
+    const ignored = focusReducer(moved, {
+      type: 'REORDER_TASK',
+      sourceId: 'missing',
+      targetId: 'a',
+    });
+    expect(ignored).toBe(moved);
+  });
+
+  it('restores snapshot on RESTORE_SNAPSHOT while preserving active theme', () => {
+    const snapshot = createExampleState(new Date('2026-12-27T09:00:00Z'));
+    const mutated = focusReducer(
+      focusReducer(snapshot, { type: 'DELETE_EXAM', id: snapshot.exams[0]!.id }),
+      { type: 'SET_THEME', theme: 'light' },
+    );
+    expect(mutated.exams).toHaveLength(snapshot.exams.length - 1);
+
+    const restored = focusReducer(mutated, { type: 'RESTORE_SNAPSHOT', snapshot });
+    expect(restored.exams).toEqual(snapshot.exams);
+    expect(restored.theme).toBe('light');
   });
 });

@@ -7,9 +7,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ArrowUpRight, Check, Pencil, Plus, Target, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Check, GripVertical, Pencil, Plus, Target, Trash2 } from 'lucide-react';
 import { burstFromElement } from '../lib/burst';
-import { Flip, gsap, prefersReducedMotion, useGSAP } from '../lib/gsapSetup';
+import { Flip, gsap, prefersReducedMotion } from '../lib/gsapSetup';
+import { attachVelocityTilt } from '../lib/interactions';
 import type { Priority, Task } from '../types';
 import { SegmentedControl } from './SegmentedControl';
 
@@ -77,6 +78,7 @@ export function TodoCard(props: {
   onToggle: (id: string) => void;
   onUpdateTitle: (id: string, title: string) => void;
   onUpdatePriority: (id: string, priority: Priority) => void;
+  onReorder?: (sourceId: string, targetId: string, targetPriority?: Priority) => void;
   onDelete: (id: string) => void;
   onClearCompleted: () => void;
   onPin: (id: string | null) => void;
@@ -89,6 +91,7 @@ export function TodoCard(props: {
     onToggle,
     onUpdateTitle,
     onUpdatePriority,
+    onReorder,
     onDelete,
     onClearCompleted,
     onPin,
@@ -98,13 +101,22 @@ export function TodoCard(props: {
   const [priority, setPriority] = useState<Priority>('medium');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState('');
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const cancelEditRef = useRef(false);
   const editInputRef = useRef<HTMLInputElement>(null);
   const priorityRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const listContainerRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
   const flipStateRef = useRef<Flip.FlipState | null>(null);
   const prevLayoutSigRef = useRef<string>('');
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    return attachVelocityTilt(card, { maxDeg: 1.5, perspective: 1200 });
+  }, []);
 
   useEffect(() => {
     if (editingId !== null) {
@@ -193,25 +205,6 @@ export function TodoCard(props: {
       );
     }
   }, [layoutSignature, filter]);
-
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.from('[data-task-row]', {
-          y: 8,
-          autoAlpha: 0,
-          duration: 0.32,
-          stagger: 0.035,
-          delay: 0.12,
-          ease: 'focusEase',
-          clearProps: 'transform,opacity,visibility',
-        });
-      });
-      return () => mm.revert();
-    },
-    { scope: listContainerRef }
-  );
 
   function handleFilterChange(next: TaskFilter): void {
     captureFlip();
@@ -307,15 +300,16 @@ export function TodoCard(props: {
 
   return (
     <section
+      ref={cardRef}
       aria-label="Tasks"
-      className="arch-card flex flex-col flex-1 min-h-0 h-full overflow-hidden"
+      className="relative arch-card flex flex-col flex-1 min-h-0 h-full overflow-hidden"
     >
-      <header className="px-4 py-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <header className="relative z-10 px-3 sm:px-4 py-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center gap-x-3 gap-y-2 shrink-0">
         {onOpen ? (
           <button
             type="button"
             onClick={onOpen}
-            className="group/open inline-flex items-center gap-1 text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] hover:text-[var(--accent)] transition-[color] duration-150 cursor-pointer"
+            className="order-1 group/open inline-flex items-center gap-1 text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] hover:text-[var(--accent)] transition-[color] duration-150 cursor-pointer shrink-0"
           >
             <h2>Tasks</h2>
             <ArrowUpRight
@@ -326,32 +320,34 @@ export function TodoCard(props: {
             />
           </button>
         ) : (
-          <h2 className="text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+          <h2 className="order-1 text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] shrink-0">
             Tasks
           </h2>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="order-3 w-full sm:order-2 sm:w-auto min-w-0">
           <SegmentedControl
             options={filterOptions}
             value={filter}
             onChange={handleFilterChange}
             ariaLabel="Filter tasks"
+            compact
+            fullWidth
           />
-
-          {completedCount > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                captureFlip();
-                onClearCompleted();
-              }}
-              className="btn-press px-2 py-1 rounded-[var(--radius-ctrl)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] border border-transparent hover:border-[var(--border-hairline)] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
-            >
-              Clear Completed
-            </button>
-          )}
         </div>
+
+        {completedCount > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              captureFlip();
+              onClearCompleted();
+            }}
+            className="order-2 ml-auto sm:order-3 btn-press touch-hit-h px-2 py-1 rounded-[var(--radius-ctrl)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] border border-transparent hover:border-[var(--border-hairline)] transition-[background-color,border-color,color,transform] duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Clear Completed
+          </button>
+        )}
       </header>
 
       <form
@@ -473,6 +469,8 @@ export function TodoCard(props: {
                   {group.items.map((task) => {
                     const isPinned = !task.completed && pinnedTaskId === task.id;
                     const isEditing = editingId === task.id;
+                    const isDragging = draggedId === task.id;
+                    const isDragOver = dragOverId === task.id && draggedId !== task.id;
                     const nextMeta = PRIORITY_META[NEXT_PRIORITY[task.priority]];
 
                     return (
@@ -480,19 +478,60 @@ export function TodoCard(props: {
                         key={task.id}
                         data-task-row=""
                         data-task-id={task.id}
-                        className={`group flex flex-wrap sm:flex-nowrap items-center gap-x-2.5 gap-y-1.5 sm:gap-2.5 px-2.5 py-2 rounded-[var(--radius-ctrl)] border transition-[background-color,border-color] duration-150 ${
-                          isPinned
-                            ? 'klein-pinned-row border-[var(--border-hairline)]'
-                            : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/45 hover:bg-[var(--bg-elevated)]/70'
-                        }`}
+                        draggable={!isEditing && Boolean(onReorder)}
+                        onDragStart={(e) => {
+                          if (!onReorder || isEditing) return;
+                          setDraggedId(task.id);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', task.id);
+                        }}
+                        onDragOver={(e) => {
+                          if (!onReorder || !draggedId || draggedId === task.id) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverId !== task.id) setDragOverId(task.id);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverId === task.id) setDragOverId(null);
+                        }}
+                        onDrop={(e) => {
+                          if (!onReorder) return;
+                          e.preventDefault();
+                          const sourceId = draggedId ?? e.dataTransfer.getData('text/plain');
+                          setDraggedId(null);
+                          setDragOverId(null);
+                          if (!sourceId || sourceId === task.id) return;
+                          captureFlip();
+                          onReorder(sourceId, task.id, task.priority);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedId(null);
+                          setDragOverId(null);
+                        }}
+                        className={`group flex flex-wrap sm:flex-nowrap items-center gap-x-2.5 gap-y-1.5 sm:gap-2.5 px-2.5 py-2 rounded-[var(--radius-ctrl)] border transition-[background-color,border-color,opacity,transform] duration-150 ${
+                          isDragOver
+                            ? 'ring-1 ring-[var(--accent)] border-[var(--accent)] bg-[var(--accent-soft)]/50'
+                            : isPinned
+                              ? 'klein-pinned-row border-[var(--border-hairline)]'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/45 hover:bg-[var(--bg-elevated)]/70'
+                        } ${isDragging ? 'opacity-50 scale-[0.98]' : ''}`}
                       >
+                        {onReorder && !isEditing && (
+                          <span
+                            aria-hidden="true"
+                            title="Drag to reorder"
+                            className="hidden sm:inline-flex items-center text-[var(--text-muted)]/55 hover:text-[var(--text-secondary)] cursor-grab active:cursor-grabbing shrink-0 -ml-0.5"
+                          >
+                            <GripVertical size={13} strokeWidth={1.8} />
+                          </span>
+                        )}
                         <button
                           type="button"
                           role="checkbox"
                           aria-checked={task.completed}
                           aria-label={`Mark "${task.title}" ${task.completed ? 'incomplete' : 'complete'}`}
                           onClick={(e) => handleToggleWithBurst(task, e.currentTarget)}
-                          className={`btn-press h-[18px] w-[18px] rounded-[4px] border shrink-0 inline-flex items-center justify-center cursor-pointer transition-[background-color,border-color,transform] duration-150 ${
+                          className={`toggle-squash-check btn-press h-[18px] w-[18px] rounded-[4px] border shrink-0 inline-flex items-center justify-center cursor-pointer transition-[background-color,border-color,transform] duration-150 ${
                             task.completed
                               ? 'bg-[var(--emerald)] border-[var(--emerald)] text-white'
                               : 'bg-transparent border-[var(--border-hover)] hover:border-[var(--accent)] text-transparent'

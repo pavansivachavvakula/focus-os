@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { AlertTriangle, Moon, Sparkles, Sun } from 'lucide-react';
+import { AlertTriangle, Check, Moon, Sparkles, Sun } from 'lucide-react';
 import { formatHeaderDate, getLocalDateKey } from '../lib/date';
 import { gsap, prefersReducedMotion, SplitText, useGSAP } from '../lib/gsapSetup';
+import { useMagneticRef } from '../lib/interactions';
 import type { AppView, ThemeMode } from '../types';
 import { SegmentedControl } from './SegmentedControl';
 import { SoundMenu } from './SoundMenu';
@@ -32,6 +33,7 @@ export function Header(props: {
   showLoadExample: boolean;
   onLoadExample: () => void;
   storageWarning: boolean;
+  className?: string;
 }): JSX.Element {
   const {
     theme,
@@ -41,12 +43,23 @@ export function Header(props: {
     showLoadExample,
     onLoadExample,
     storageWarning,
+    className = '',
   } = props;
 
   const [stamp, setStamp] = useState<string>(() => formatLiveHeaderStamp());
+  const [examplePhase, setExamplePhase] = useState<'idle' | 'loading' | 'done'>('idle');
   const headerRef = useRef<HTMLElement>(null);
   const brandRef = useRef<HTMLSpanElement>(null);
   const themeIconRef = useRef<HTMLSpanElement>(null);
+  const themeBtnRef = useMagneticRef<HTMLButtonElement>({ strength: 0.28, maxPx: 5 });
+  const exampleBtnRef = useMagneticRef<HTMLButtonElement>({ strength: 0.26, maxPx: 5 });
+  const exampleTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const id of exampleTimersRef.current) window.clearTimeout(id);
+    };
+  }, []);
 
   useEffect(() => {
     let lastKey = `${getLocalDateKey()}-${new Date().getHours()}-${new Date().getMinutes()}`;
@@ -93,28 +106,55 @@ export function Header(props: {
 
   const handleToggleTheme = contextSafe(() => {
     onToggleTheme();
-    if (!prefersReducedMotion() && themeIconRef.current) {
-      gsap.fromTo(
-        themeIconRef.current,
-        { rotation: -95, scale: 0.6 },
-        { rotation: 0, scale: 1, duration: 0.38, ease: 'back.out(2)', overwrite: 'auto' }
-      );
+    if (!prefersReducedMotion()) {
+      if (themeIconRef.current) {
+        gsap.fromTo(
+          themeIconRef.current,
+          { rotation: -95, scale: 0.6 },
+          { rotation: 0, scale: 1, duration: 0.38, ease: 'back.out(2)', overwrite: 'auto' }
+        );
+      }
+      if (themeBtnRef.current) {
+        gsap.fromTo(
+          themeBtnRef.current,
+          { scaleX: 1.14, scaleY: 0.86 },
+          { scaleX: 1, scaleY: 1, duration: 0.24, ease: 'back.out(2)', overwrite: 'auto' }
+        );
+      }
     }
   });
+
+  const handleLoadExampleClick = (): void => {
+    if (examplePhase !== 'idle') return;
+    if (prefersReducedMotion()) {
+      onLoadExample();
+      return;
+    }
+    setExamplePhase('loading');
+    const t1 = window.setTimeout(() => {
+      setExamplePhase('done');
+      const t2 = window.setTimeout(() => {
+        setExamplePhase('idle');
+        onLoadExample();
+      }, 120);
+      exampleTimersRef.current.push(t2);
+    }, 200);
+    exampleTimersRef.current.push(t1);
+  };
 
   const isDark = theme === 'dark';
 
   return (
     <header
       ref={headerRef}
-      className="relative sticky top-0 lg:static z-30 shrink-0 pt-[env(safe-area-inset-top)] border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+      className={`sticky top-0 lg:static z-30 shrink-0 pt-[env(safe-area-inset-top)] border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] ${className}`}
     >
-      <div className="px-3 sm:px-4 lg:px-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 sm:gap-3 min-h-12 py-1.5 sm:py-0 sm:h-12">
+      <div className="px-2.5 sm:px-4 lg:px-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 sm:gap-2.5 lg:gap-3 min-h-12 py-1.5 sm:py-0 sm:h-12">
         <button
           type="button"
           onClick={() => onViewChange('overview')}
           aria-label="Focus OS overview"
-          className="order-1 btn-press flex items-center gap-2 shrink-0 cursor-pointer"
+          className="order-1 btn-press touch-hit-h flex items-center gap-2 shrink-0 cursor-pointer"
         >
           <svg
             width="20"
@@ -150,14 +190,15 @@ export function Header(props: {
 
         <nav
           aria-label="Workspace sections"
-          className="order-3 w-full sm:order-2 sm:w-auto min-w-0 overflow-x-auto no-scrollbar -mx-1 px-1 sm:mx-0 sm:px-0 pb-1 sm:pb-0"
+          className="order-3 w-full sm:order-2 sm:w-auto min-w-0 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0"
         >
           <SegmentedControl
             options={NAV_OPTIONS}
             value={activeView}
             onChange={onViewChange}
             ariaLabel="Workspace sections"
-            compact
+            tight
+            fullWidth
           />
         </nav>
 
@@ -176,35 +217,62 @@ export function Header(props: {
 
           {showLoadExample && (
             <button
+              ref={exampleBtnRef}
               type="button"
-              onClick={onLoadExample}
-              className="emil-press h-8 sm:h-7 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1.5 border border-[var(--border-hover)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-surface)] text-[12px] font-medium text-[var(--text-primary)] whitespace-nowrap cursor-pointer"
+              onClick={handleLoadExampleClick}
+              disabled={examplePhase !== 'idle'}
+              className="emil-press touch-hit-h relative overflow-hidden h-8 sm:h-7 min-w-[84px] lg:min-w-[154px] px-2.5 lg:px-3 rounded-full inline-flex items-center justify-center gap-1.5 border border-[var(--border-hover)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-surface)] text-[12px] font-medium text-[var(--text-primary)] whitespace-nowrap cursor-pointer disabled:cursor-default"
             >
-              <Sparkles size={13} strokeWidth={1.5} aria-hidden="true" />
-              <span className="hidden sm:inline">Load example data</span>
-              <span className="sm:hidden">Example</span>
+              <span
+                aria-hidden="true"
+                className={`btn-progress-sweep pointer-events-none absolute inset-0 ${
+                  examplePhase === 'done' ? 'bg-[var(--emerald-soft)]' : 'bg-[var(--accent-soft)]'
+                }`}
+                style={{
+                  transform: `scaleX(${examplePhase === 'idle' ? 0 : 1})`,
+                  opacity: examplePhase === 'idle' ? 0 : 1,
+                }}
+              />
+              {examplePhase === 'done' ? (
+                <>
+                  <Check size={13} strokeWidth={2.4} className="relative z-10 text-[var(--emerald)]" aria-hidden="true" />
+                  <span className="relative z-10 text-[var(--emerald)]">Loaded</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles size={13} strokeWidth={1.5} className="relative z-10" aria-hidden="true" />
+                  <span className="relative z-10 hidden lg:inline">Load example data</span>
+                  <span className="relative z-10 lg:hidden">Example</span>
+                </>
+              )}
             </button>
           )}
 
-          <span className="hidden md:inline text-[12px] text-[var(--text-muted)] font-mono-tabular whitespace-nowrap">
+          <span
+            className={`${
+              showLoadExample ? 'hidden 2xl:inline' : 'hidden xl:inline'
+            } text-[12px] text-[var(--text-muted)] font-mono-tabular whitespace-nowrap`}
+          >
             {stamp}
           </span>
 
           <SoundMenu />
 
           <button
+            ref={themeBtnRef}
             type="button"
             onClick={handleToggleTheme}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="emil-press w-9 h-9 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center border border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="emil-press touch-hit w-9 h-9 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center border border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
-            <span ref={themeIconRef} className="inline-flex items-center justify-center">
-              {isDark ? (
+            <span ref={themeIconRef} className="icon-morph-slot">
+              <span className="icon-morph-item" data-active={isDark ? 'true' : 'false'}>
                 <Sun size={15} strokeWidth={1.5} aria-hidden="true" />
-              ) : (
+              </span>
+              <span className="icon-morph-item" data-active={!isDark ? 'true' : 'false'}>
                 <Moon size={15} strokeWidth={1.5} aria-hidden="true" />
-              )}
+              </span>
             </span>
           </button>
         </div>

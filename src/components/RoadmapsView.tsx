@@ -19,7 +19,8 @@ import {
   X,
 } from 'lucide-react';
 import { burstFromElement } from '../lib/burst';
-import { gsap, prefersReducedMotion, useGSAP } from '../lib/gsapSetup';
+import { gsap, isFinePointer, prefersReducedMotion, useGSAP } from '../lib/gsapSetup';
+import { computeVelocityTilt, useMagneticRef } from '../lib/interactions';
 import {
   BUILT_IN_ROADMAPS,
   computeRoadmapStats,
@@ -30,6 +31,9 @@ import {
   type RoadmapTopic,
 } from '../lib/roadmaps';
 import type { CustomRoadmap, RoadmapNodeStatus } from '../types';
+import { AnimatedNumber } from './AnimatedNumber';
+import { SegmentedControl, type SegmentOption } from './SegmentedControl';
+import { SkeletonHandoff } from './SkeletonHandoff';
 
 type StatusFilter = 'all' | RoadmapNodeStatus;
 
@@ -50,10 +54,10 @@ function StatusPopover(props: {
   const { status, align, onSelect } = props;
   const alignClass =
     align === 'left'
-      ? 'left-0'
+      ? 'left-0 origin-bottom-left'
       : align === 'right'
-        ? 'right-0'
-        : 'left-1/2 -translate-x-1/2';
+        ? 'right-0 origin-bottom-right'
+        : 'left-1/2 -translate-x-1/2 origin-bottom';
 
   return (
     <div
@@ -206,6 +210,11 @@ export function RoadmapsView(props: {
   const [openNodeId, setOpenNodeId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  const newRoadmapBtnRef = useMagneticRef<HTMLButtonElement>({ strength: 0.25, maxPx: 5 });
+  const addMilestoneBtnRef = useMagneticRef<HTMLButtonElement>({ strength: 0.24, maxPx: 5 });
+  const nodeTiltRef = useRef<{ x: number; y: number; t: number }>({ x: 0, y: 0, t: 0 });
 
   const [creatingRoadmap, setCreatingRoadmap] = useState(false);
   const [newRmTitle, setNewRmTitle] = useState('');
@@ -222,6 +231,7 @@ export function RoadmapsView(props: {
   const barFillRef = useRef<HTMLDivElement>(null);
   const barSheenRef = useRef<HTMLSpanElement>(null);
   const prevPercentRef = useRef<number>(0);
+  const prevRoadmapIdRef = useRef<string>(BUILT_IN_ROADMAPS[0]!.id);
 
   const activeRoadmap =
     allRoadmaps.find((rm) => rm.id === selectedId) ?? BUILT_IN_ROADMAPS[0]!;
@@ -278,6 +288,9 @@ export function RoadmapsView(props: {
 
   useGSAP(
     () => {
+      const prevId = prevRoadmapIdRef.current;
+      prevRoadmapIdRef.current = activeRoadmap.id;
+      if (prevId === activeRoadmap.id) return;
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         gsap.from('[data-rm-row]', {
@@ -389,6 +402,50 @@ export function RoadmapsView(props: {
     setAddingMilestone(false);
   };
 
+  const statusOptions = useMemo<ReadonlyArray<SegmentOption<StatusFilter>>>(
+    () => [
+      { value: 'all', label: 'All', count: stats.total },
+      { value: 'learning', label: 'Learning', count: stats.learning },
+      { value: 'done', label: 'Done', count: stats.done },
+      { value: 'skip', label: 'Skip', count: stats.skipped },
+    ],
+    [stats.total, stats.learning, stats.done, stats.skipped],
+  );
+
+  const handleMilestoneTiltMove = (e: React.PointerEvent<HTMLDivElement>): void => {
+    if (prefersReducedMotion() || !isFinePointer()) return;
+    const prev = nodeTiltRef.current;
+    if (prev.t === 0) {
+      nodeTiltRef.current = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      return;
+    }
+    const dt = Math.max(8, e.timeStamp - prev.t);
+    const vx = (e.clientX - prev.x) / dt;
+    const vy = (e.clientY - prev.y) / dt;
+    nodeTiltRef.current = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    const { rotateX, rotateY } = computeVelocityTilt(vx, vy, 4.5);
+    gsap.to(e.currentTarget, {
+      rotateX,
+      rotateY,
+      transformPerspective: 800,
+      duration: 0.24,
+      ease: 'power3.out',
+      overwrite: 'auto',
+    });
+  };
+
+  const handleMilestoneTiltLeave = (e: React.PointerEvent<HTMLDivElement>): void => {
+    nodeTiltRef.current = { x: 0, y: 0, t: 0 };
+    if (prefersReducedMotion() || !isFinePointer()) return;
+    gsap.to(e.currentTarget, {
+      rotateX: 0,
+      rotateY: 0,
+      duration: 0.36,
+      ease: 'power3.out',
+      overwrite: 'auto',
+    });
+  };
+
   const renderNodeButton = (
     node: RoadmapTopic,
     kind: 'milestone' | 'topic',
@@ -404,6 +461,8 @@ export function RoadmapsView(props: {
         key={node.id}
         className={`relative ${isOpen ? 'z-40' : 'z-10'} ${extraClass}`}
         onPointerDown={(e) => e.stopPropagation()}
+        onPointerMove={kind === 'milestone' ? handleMilestoneTiltMove : undefined}
+        onPointerLeave={kind === 'milestone' ? handleMilestoneTiltLeave : undefined}
       >
         <button
           type="button"
@@ -499,12 +558,12 @@ export function RoadmapsView(props: {
       {/* Sticky Top Control Bar + Glowing Progress Track */}
       <div className="apple-glass-chrome relative lg:sticky lg:top-0 z-20 lg:z-30 border-b border-[var(--border-hairline)] shrink-0">
         <div className="max-w-[1160px] mx-auto px-3 sm:px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
+          <div className="flex items-center gap-2 min-w-0 w-full lg:w-auto lg:flex-1">
             <button
               type="button"
               onClick={onBack}
               aria-label="Back to overview"
-              className="emil-press h-8 w-8 sm:h-7 sm:w-7 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0 cursor-pointer"
+              className="emil-press touch-hit h-8 w-8 sm:h-7 sm:w-7 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0 cursor-pointer"
             >
               <ChevronLeft size={15} strokeWidth={1.9} aria-hidden="true" />
             </button>
@@ -534,6 +593,7 @@ export function RoadmapsView(props: {
               })}
 
               <button
+                ref={newRoadmapBtnRef}
                 type="button"
                 onClick={() => setCreatingRoadmap((v) => !v)}
                 className="emil-press h-8 sm:h-7 px-2.5 rounded-full border border-dashed border-[var(--border-hover)] bg-transparent hover:bg-[var(--bg-elevated)] text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 shrink-0 cursor-pointer"
@@ -544,57 +604,55 @@ export function RoadmapsView(props: {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+          <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto">
             <div className="overflow-x-auto no-scrollbar max-w-full">
-              <div
-                role="group"
-                aria-label="Filter topics by status"
-                className="inline-flex items-center gap-0.5 p-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--segment-track)]"
-              >
-                {(
-                  [
-                    { id: 'all', label: 'All', count: stats.total },
-                    { id: 'learning', label: 'Learning', count: stats.learning },
-                    { id: 'done', label: 'Done', count: stats.done },
-                    { id: 'skip', label: 'Skip', count: stats.skipped },
-                  ] as const
-                ).map((item) => {
-                  const active = statusFilter === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setStatusFilter(item.id)}
-                      className={`emil-press h-7 sm:h-6 px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
-                        active
-                          ? 'segment-active-pill border text-[var(--text-primary)] font-semibold'
-                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      <span>{item.label}</span>
-                      <span className="font-mono-tabular text-[10px] opacity-80">{item.count}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <SegmentedControl
+                options={statusOptions}
+                value={statusFilter}
+                onChange={setStatusFilter}
+                ariaLabel="Filter topics by status"
+                compact
+              />
             </div>
 
-            <div className="relative flex-1 min-w-[130px] sm:flex-none">
+            <div className="relative flex-1 min-w-[130px] sm:flex-none sm:w-48">
               <Search
                 size={12.5}
                 strokeWidth={1.7}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                className={`pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 transition-colors duration-150 ${
+                  searchFocused || query.length > 0
+                    ? 'text-[var(--accent)]'
+                    : 'text-[var(--text-muted)]'
+                }`}
                 aria-hidden="true"
               />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
                 placeholder="Search topics..."
                 aria-label="Search roadmap topics"
-                className="h-8 sm:h-7 w-full sm:w-44 pl-7 pr-2.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+                className={`h-8 sm:h-7 w-full pl-7 ${
+                  query.length > 0 ? 'pr-7' : 'pr-2.5'
+                } rounded-full border bg-[var(--bg-surface)] text-[11.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none [&::-webkit-search-cancel-button]:hidden transition-[border-color,box-shadow] duration-150 ${
+                  searchFocused
+                    ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/20'
+                    : 'border-[var(--border-hairline)]'
+                }`}
               />
+              {query.length > 0 && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setQuery('')}
+                  className="emil-enter emil-press absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                >
+                  <X size={11} strokeWidth={2.2} aria-hidden="true" />
+                </button>
+              )}
             </div>
 
             <HoldToResetButton
@@ -622,10 +680,10 @@ export function RoadmapsView(props: {
         {/* Glowing Progress Summary Strip */}
         <div className="max-w-[1160px] mx-auto px-3 sm:px-4 lg:px-6 pb-2.5 flex items-center gap-3">
           <span
-            className="px-2 py-0.5 rounded-full font-mono-tabular text-[10.5px] font-bold tracking-[0.02em] shrink-0"
+            className="px-2 py-0.5 rounded-full text-[10.5px] font-bold tracking-[0.02em] shrink-0"
             style={{ backgroundColor: `${theme.color}26`, color: theme.color }}
           >
-            {stats.percent}% DONE
+            <AnimatedNumber value={stats.percent} suffix="% DONE" />
           </span>
           <div
             ref={barTrackRef}
@@ -650,13 +708,14 @@ export function RoadmapsView(props: {
             </div>
           </div>
           <span className="font-mono-tabular text-[11px] text-[var(--text-muted)] shrink-0">
-            {stats.done} / {stats.total}
+            <AnimatedNumber value={stats.done} /> / {stats.total}
           </span>
         </div>
       </div>
 
       {/* Scrollable Roadmap Diagram Canvas */}
       <div className="flex-1 min-h-0 lg:overflow-y-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] sm:pb-10">
+        <SkeletonHandoff triggerKey={activeRoadmap.id} variant="roadmap">
         <div className="max-w-[1120px] mx-auto flex flex-col gap-6">
           {/* Create Custom Roadmap Inline Sheet */}
           {creatingRoadmap && (
@@ -760,15 +819,15 @@ export function RoadmapsView(props: {
                 <div className="flex flex-row flex-wrap justify-center gap-x-4 gap-y-1.5 md:flex-col text-[11.5px]">
                   <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
                     <span className="w-3 h-3 rounded-[4px] bg-violet-500/35 border border-violet-400" />
-                    Learning <span className="hidden sm:inline font-mono-tabular text-[10px] text-[var(--text-muted)] md:ml-auto">key 1</span>
+                    Learning <span className="fine-pointer-only font-mono-tabular text-[10px] text-[var(--text-muted)] md:ml-auto">key 1</span>
                   </span>
                   <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
                     <span className="w-3 h-3 rounded-[4px] bg-emerald-500/30 border border-emerald-400" />
-                    Done <span className="hidden sm:inline font-mono-tabular text-[10px] text-[var(--text-muted)] md:ml-auto">key 2</span>
+                    Done <span className="fine-pointer-only font-mono-tabular text-[10px] text-[var(--text-muted)] md:ml-auto">key 2</span>
                   </span>
                   <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
                     <span className="w-3 h-3 rounded-[4px] bg-slate-500/20 border border-slate-400/50" />
-                    Skip <span className="hidden sm:inline font-mono-tabular text-[10px] text-[var(--text-muted)] md:ml-auto">key 3</span>
+                    Skip <span className="fine-pointer-only font-mono-tabular text-[10px] text-[var(--text-muted)] md:ml-auto">key 3</span>
                   </span>
                 </div>
               </div>
@@ -932,6 +991,7 @@ export function RoadmapsView(props: {
                   </form>
                 ) : (
                   <button
+                    ref={addMilestoneBtnRef}
                     type="button"
                     onClick={() => setAddingMilestone(true)}
                     className="emil-press h-8 px-4 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[12px] font-semibold inline-flex items-center gap-1.5 shadow-[0_0_14px_rgba(59,130,246,0.35)] cursor-pointer"
@@ -963,6 +1023,7 @@ export function RoadmapsView(props: {
             )}
           </div>
         </div>
+        </SkeletonHandoff>
       </div>
 
       {/* Mobile Bottom Status Action Sheet */}
