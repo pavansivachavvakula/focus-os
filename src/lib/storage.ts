@@ -2,10 +2,12 @@ import type {
   CustomRoadmap,
   CustomRoadmapMilestone,
   CustomRoadmapTopic,
+  DarkThemePreset,
   Exam,
   FocusOSState,
   Goal,
   GoalStatus,
+  LightThemePreset,
   PomodoroConfig,
   PomodoroMode,
   PomodoroSessionState,
@@ -36,6 +38,8 @@ export const DEFAULT_POMODORO_CONFIG: PomodoroConfig = {
 const VALID_PRIORITIES = new Set<Priority>(['low', 'medium', 'high']);
 const VALID_GOAL_STATUSES = new Set<GoalStatus>(['active', 'up_next', 'completed']);
 const VALID_THEMES = new Set<ThemeMode>(['dark', 'light']);
+const VALID_DARK_THEMES = new Set<DarkThemePreset>(['obsidian', 'graphite', 'oled', 'mineral']);
+const VALID_LIGHT_THEMES = new Set<LightThemePreset>(['paper', 'alabaster', 'sage', 'concrete']);
 const VALID_ROADMAP_STATUSES = new Set<RoadmapNodeStatus>(['learning', 'done', 'skip']);
 const VALID_MODES = new Set<PomodoroMode>(['focus', 'short_break', 'long_break']);
 const VALID_SESSION_STATUSES = new Set<PomodoroSessionState['status']>([
@@ -74,6 +78,8 @@ export function createDefaultState(now: Date = new Date()): FocusOSState {
   return {
     version: 1,
     theme: 'dark',
+    darkTheme: 'obsidian',
+    lightTheme: 'paper',
     tasks: [],
     exams: [],
     goals: [],
@@ -332,6 +338,16 @@ export function loadState(now: number = Date.now()): FocusOSState {
       typeof parsed.theme === 'string' && VALID_THEMES.has(parsed.theme as ThemeMode)
         ? (parsed.theme as ThemeMode)
         : 'dark';
+    const darkTheme: DarkThemePreset =
+      typeof parsed.darkTheme === 'string' &&
+      VALID_DARK_THEMES.has(parsed.darkTheme as DarkThemePreset)
+        ? (parsed.darkTheme as DarkThemePreset)
+        : 'obsidian';
+    const lightTheme: LightThemePreset =
+      typeof parsed.lightTheme === 'string' &&
+      VALID_LIGHT_THEMES.has(parsed.lightTheme as LightThemePreset)
+        ? (parsed.lightTheme as LightThemePreset)
+        : 'paper';
     const pomodoroConfig = sanitizeConfig(parsed.pomodoroConfig);
     const tasks = sanitizeTasks(parsed.tasks, now);
     const exams = sanitizeExams(parsed.exams);
@@ -350,6 +366,8 @@ export function loadState(now: number = Date.now()): FocusOSState {
     return {
       version: 1,
       theme,
+      darkTheme,
+      lightTheme,
       tasks,
       exams,
       goals,
@@ -492,6 +510,8 @@ export function createExampleState(now: Date = new Date()): FocusOSState {
   return {
     version: 1,
     theme: 'dark',
+    darkTheme: 'obsidian',
+    lightTheme: 'paper',
     tasks,
     exams,
     goals,

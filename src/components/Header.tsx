@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { AlertTriangle, Check, Moon, Sparkles, Sun } from 'lucide-react';
+import { AlertTriangle, Check, Sparkles } from 'lucide-react';
 import { formatHeaderDate, getLocalDateKey } from '../lib/date';
-import { gsap, prefersReducedMotion, SplitText, useGSAP } from '../lib/gsapSetup';
+import { gsap, SplitText, useGSAP } from '../lib/gsapSetup';
 import { useMagneticRef } from '../lib/interactions';
-import type { AppView, ThemeMode } from '../types';
+import type { AppView, DarkThemePreset, LightThemePreset, ThemeMode } from '../types';
 import { SegmentedControl } from './SegmentedControl';
 import { SoundMenu } from './SoundMenu';
+import { ThemeMenu } from './ThemeMenu';
 
 const NAV_OPTIONS: ReadonlyArray<{ value: AppView; label: string }> = [
   { value: 'overview', label: 'Overview' },
@@ -27,9 +28,13 @@ function formatLiveHeaderStamp(now: Date = new Date()): string {
 
 export function Header(props: {
   theme: ThemeMode;
+  darkTheme: DarkThemePreset;
+  lightTheme: LightThemePreset;
   activeView: AppView;
   onViewChange: (view: AppView) => void;
-  onToggleTheme: () => void;
+  onSetTheme: (theme: ThemeMode) => void;
+  onSetDarkTheme: (preset: DarkThemePreset) => void;
+  onSetLightTheme: (preset: LightThemePreset) => void;
   showLoadExample: boolean;
   onLoadExample: () => void;
   storageWarning: boolean;
@@ -37,9 +42,13 @@ export function Header(props: {
 }): JSX.Element {
   const {
     theme,
+    darkTheme,
+    lightTheme,
     activeView,
     onViewChange,
-    onToggleTheme,
+    onSetTheme,
+    onSetDarkTheme,
+    onSetLightTheme,
     showLoadExample,
     onLoadExample,
     storageWarning,
@@ -50,8 +59,6 @@ export function Header(props: {
   const [examplePhase, setExamplePhase] = useState<'idle' | 'loading' | 'done'>('idle');
   const headerRef = useRef<HTMLElement>(null);
   const brandRef = useRef<HTMLSpanElement>(null);
-  const themeIconRef = useRef<HTMLSpanElement>(null);
-  const themeBtnRef = useMagneticRef<HTMLButtonElement>({ strength: 0.28, maxPx: 5 });
   const exampleBtnRef = useMagneticRef<HTMLButtonElement>({ strength: 0.26, maxPx: 5 });
   const exampleTimersRef = useRef<number[]>([]);
 
@@ -84,7 +91,7 @@ export function Header(props: {
     };
   }, []);
 
-  const { contextSafe } = useGSAP(
+  useGSAP(
     () => {
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
@@ -104,29 +111,9 @@ export function Header(props: {
     { scope: headerRef }
   );
 
-  const handleToggleTheme = contextSafe(() => {
-    onToggleTheme();
-    if (!prefersReducedMotion()) {
-      if (themeIconRef.current) {
-        gsap.fromTo(
-          themeIconRef.current,
-          { rotation: -95, scale: 0.6 },
-          { rotation: 0, scale: 1, duration: 0.38, ease: 'back.out(2)', overwrite: 'auto' }
-        );
-      }
-      if (themeBtnRef.current) {
-        gsap.fromTo(
-          themeBtnRef.current,
-          { scaleX: 1.14, scaleY: 0.86 },
-          { scaleX: 1, scaleY: 1, duration: 0.24, ease: 'back.out(2)', overwrite: 'auto' }
-        );
-      }
-    }
-  });
-
   const handleLoadExampleClick = (): void => {
     if (examplePhase !== 'idle') return;
-    if (prefersReducedMotion()) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onLoadExample();
       return;
     }
@@ -141,8 +128,6 @@ export function Header(props: {
     }, 200);
     exampleTimersRef.current.push(t1);
   };
-
-  const isDark = theme === 'dark';
 
   return (
     <header
@@ -258,23 +243,14 @@ export function Header(props: {
 
           <SoundMenu />
 
-          <button
-            ref={themeBtnRef}
-            type="button"
-            onClick={handleToggleTheme}
-            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="emil-press touch-hit w-9 h-9 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center border border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-          >
-            <span ref={themeIconRef} className="icon-morph-slot">
-              <span className="icon-morph-item" data-active={isDark ? 'true' : 'false'}>
-                <Sun size={15} strokeWidth={1.5} aria-hidden="true" />
-              </span>
-              <span className="icon-morph-item" data-active={!isDark ? 'true' : 'false'}>
-                <Moon size={15} strokeWidth={1.5} aria-hidden="true" />
-              </span>
-            </span>
-          </button>
+          <ThemeMenu
+            theme={theme}
+            darkTheme={darkTheme}
+            lightTheme={lightTheme}
+            onSetTheme={onSetTheme}
+            onSetDarkTheme={onSetDarkTheme}
+            onSetLightTheme={onSetLightTheme}
+          />
         </div>
       </div>
     </header>

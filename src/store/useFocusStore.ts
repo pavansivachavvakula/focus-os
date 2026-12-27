@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   CustomRoadmap,
   CustomRoadmapMilestone,
+  DarkThemePreset,
   Exam,
   FocusOSState,
   Goal,
   GoalStatus,
+  LightThemePreset,
   PomodoroConfig,
   PomodoroMode,
   Priority,
@@ -33,6 +35,8 @@ import {
 
 export type FocusAction =
   | { type: 'SET_THEME'; theme: ThemeMode }
+  | { type: 'SET_DARK_THEME'; darkTheme: DarkThemePreset }
+  | { type: 'SET_LIGHT_THEME'; lightTheme: LightThemePreset }
   | { type: 'TOGGLE_THEME' }
   | { type: 'LOAD_EXAMPLE_DATA'; now?: number }
   | {
@@ -122,6 +126,16 @@ export function focusReducer(state: FocusOSState, action: FocusAction): FocusOSS
     case 'SET_THEME':
       return state.theme === action.theme ? state : { ...state, theme: action.theme };
 
+    case 'SET_DARK_THEME':
+      return state.theme === 'dark' && state.darkTheme === action.darkTheme
+        ? state
+        : { ...state, theme: 'dark', darkTheme: action.darkTheme };
+
+    case 'SET_LIGHT_THEME':
+      return state.theme === 'light' && state.lightTheme === action.lightTheme
+        ? state
+        : { ...state, theme: 'light', lightTheme: action.lightTheme };
+
     case 'TOGGLE_THEME':
       return { ...state, theme: state.theme === 'dark' ? 'light' : 'dark' };
 
@@ -130,6 +144,8 @@ export function focusReducer(state: FocusOSState, action: FocusAction): FocusOSS
       return {
         ...example,
         theme: state.theme,
+        darkTheme: state.darkTheme,
+        lightTheme: state.lightTheme,
         roadmapProgress: state.roadmapProgress,
         customRoadmaps: state.customRoadmaps,
       };
@@ -237,7 +253,12 @@ export function focusReducer(state: FocusOSState, action: FocusAction): FocusOSS
     }
 
     case 'RESTORE_SNAPSHOT':
-      return { ...action.snapshot, theme: state.theme };
+      return {
+        ...action.snapshot,
+        theme: state.theme,
+        darkTheme: state.darkTheme,
+        lightTheme: state.lightTheme,
+      };
 
     case 'DELETE_TASK': {
       const tasks = state.tasks.filter((task) => task.id !== action.id);
@@ -607,12 +628,29 @@ export function useFocusStore() {
   stateRef.current = state;
 
   useEffect(() => {
+    const darkCanvas: Record<DarkThemePreset, string> = {
+      obsidian: '#09090B',
+      graphite: '#0E0D0C',
+      oled: '#000000',
+      mineral: '#121315',
+    };
+    const lightCanvas: Record<LightThemePreset, string> = {
+      paper: '#FAFAFA',
+      alabaster: '#F6F4EF',
+      sage: '#F3F5F3',
+      concrete: '#EAECEF',
+    };
     document.documentElement.dataset.theme = state.theme;
+    document.documentElement.dataset.darkTheme = state.darkTheme;
+    document.documentElement.dataset.lightTheme = state.lightTheme;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', state.theme === 'light' ? '#F9FAFC' : '#0A1020');
+      meta.setAttribute(
+        'content',
+        state.theme === 'light' ? lightCanvas[state.lightTheme] : darkCanvas[state.darkTheme],
+      );
     }
-  }, [state.theme]);
+  }, [state.theme, state.darkTheme, state.lightTheme]);
 
   const dispatch = useCallback((action: FocusAction, undoLabel?: string) => {
     const prev = stateRef.current;
@@ -642,6 +680,14 @@ export function useFocusStore() {
 
   const setTheme = useCallback(
     (theme: ThemeMode) => dispatch({ type: 'SET_THEME', theme }),
+    [dispatch],
+  );
+  const setDarkTheme = useCallback(
+    (darkTheme: DarkThemePreset) => dispatch({ type: 'SET_DARK_THEME', darkTheme }),
+    [dispatch],
+  );
+  const setLightTheme = useCallback(
+    (lightTheme: LightThemePreset) => dispatch({ type: 'SET_LIGHT_THEME', lightTheme }),
     [dispatch],
   );
   const toggleTheme = useCallback(() => dispatch({ type: 'TOGGLE_THEME' }), [dispatch]);
@@ -796,6 +842,8 @@ export function useFocusStore() {
     undoLastAction,
     dismissUndo,
     setTheme,
+    setDarkTheme,
+    setLightTheme,
     toggleTheme,
     loadExampleData,
     addTask,

@@ -734,3 +734,66 @@ describe('reorder and undo reducer actions', () => {
     expect(restored.theme).toBe('light');
   });
 });
+
+describe('dark theme presets', () => {
+  it('defaults to obsidian, switches presets cleanly, forces dark mode, and preserves across load/undo', () => {
+    const base = createDefaultState(new Date('2026-12-27T09:00:00Z'));
+    expect(base.darkTheme).toBe('obsidian');
+
+    const lightState = focusReducer(base, { type: 'SET_THEME', theme: 'light' });
+    const graphite = focusReducer(lightState, { type: 'SET_DARK_THEME', darkTheme: 'graphite' });
+    expect(graphite.theme).toBe('dark');
+    expect(graphite.darkTheme).toBe('graphite');
+
+    const withExample = focusReducer(graphite, { type: 'LOAD_EXAMPLE_DATA', now: Date.now() });
+    expect(withExample.darkTheme).toBe('graphite');
+
+    const restored = focusReducer(withExample, { type: 'RESTORE_SNAPSHOT', snapshot: base });
+    expect(restored.darkTheme).toBe('graphite');
+  });
+
+  it('sanitizes invalid darkTheme values on loadState', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ version: 1, theme: 'dark', darkTheme: 'neon-slop' }),
+    );
+    expect(loadState().darkTheme).toBe('obsidian');
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ version: 1, theme: 'dark', darkTheme: 'oled' }),
+    );
+    expect(loadState().darkTheme).toBe('oled');
+  });
+});
+
+describe('light theme presets', () => {
+  it('defaults to paper, switches presets cleanly, forces light mode, and preserves across load/undo', () => {
+    const base = createDefaultState(new Date('2026-12-27T09:00:00Z'));
+    expect(base.lightTheme).toBe('paper');
+
+    const sage = focusReducer(base, { type: 'SET_LIGHT_THEME', lightTheme: 'sage' });
+    expect(sage.theme).toBe('light');
+    expect(sage.lightTheme).toBe('sage');
+
+    const withExample = focusReducer(sage, { type: 'LOAD_EXAMPLE_DATA', now: Date.now() });
+    expect(withExample.lightTheme).toBe('sage');
+
+    const restored = focusReducer(withExample, { type: 'RESTORE_SNAPSHOT', snapshot: base });
+    expect(restored.lightTheme).toBe('sage');
+  });
+
+  it('sanitizes invalid lightTheme values on loadState', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ version: 1, theme: 'light', lightTheme: 'garish-pink' }),
+    );
+    expect(loadState().lightTheme).toBe('paper');
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ version: 1, theme: 'light', lightTheme: 'alabaster' }),
+    );
+    expect(loadState().lightTheme).toBe('alabaster');
+  });
+});

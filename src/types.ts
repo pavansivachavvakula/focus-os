@@ -2,6 +2,8 @@ export type Priority = 'low' | 'medium' | 'high';
 export type GoalStatus = 'active' | 'up_next' | 'completed';
 export type PomodoroMode = 'focus' | 'short_break' | 'long_break';
 export type ThemeMode = 'dark' | 'light';
+export type DarkThemePreset = 'obsidian' | 'graphite' | 'oled' | 'mineral';
+export type LightThemePreset = 'paper' | 'alabaster' | 'sage' | 'concrete';
 export type AppView = 'overview' | 'tasks' | 'exams' | 'goals' | 'roadmaps' | 'timer';
 export type RoadmapNodeStatus = 'learning' | 'done' | 'skip';
 
@@ -74,6 +76,8 @@ export interface PomodoroSessionState {
 export interface FocusOSState {
   version: 1;
   theme: ThemeMode;
+  darkTheme: DarkThemePreset;
+  lightTheme: LightThemePreset;
   tasks: Task[];
   exams: Exam[];
   goals: Goal[];
