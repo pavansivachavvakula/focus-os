@@ -514,7 +514,7 @@ export function PomodoroCard(props: {
   return (
     <section
       aria-label="Pomodoro timer"
-      className="klein-rail-grid relative h-full min-h-[380px] flex flex-col justify-between p-5 lg:p-6 text-white border-t lg:border-t-0 lg:border-l border-[var(--border-hairline)]"
+      className="klein-rail-grid relative h-full min-h-[380px] flex flex-col justify-between p-4 sm:p-5 lg:p-6 text-white border-t lg:border-t-0 lg:border-l border-[var(--border-hairline)]"
     >
         <div className="flex items-center gap-2">
           <div className="flex-1 min-w-0">
@@ -554,11 +554,10 @@ export function PomodoroCard(props: {
           </div>
         </div>
 
-        <div className="my-auto py-6 flex flex-col items-center">
+        <div className="my-auto py-4 sm:py-6 flex flex-col items-center">
           <div
             ref={dialWrapRef}
-            className="relative flex items-center justify-center"
-            style={{ width: ringSize, height: ringSize }}
+            className="relative flex items-center justify-center w-[184px] h-[184px] sm:w-[204px] sm:h-[204px]"
           >
             <span
               aria-hidden="true"
@@ -570,7 +569,7 @@ export function PomodoroCard(props: {
                   'radial-gradient(circle, rgba(147, 197, 253, 0.45) 0%, rgba(59, 130, 246, 0.16) 50%, transparent 72%)',
               }}
             />
-            <svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`} aria-hidden="true">
+            <svg className="w-full h-full" viewBox={`0 0 ${ringSize} ${ringSize}`} aria-hidden="true">
               <circle
                 cx={ringCenter}
                 cy={ringCenter}
@@ -609,7 +608,7 @@ export function PomodoroCard(props: {
               </span>
               <div
                 ref={clockRef}
-                className="mt-1 text-[44px] font-semibold tracking-[-0.03em] leading-none font-mono-tabular text-white"
+                className="mt-1 text-[40px] sm:text-[44px] font-semibold tracking-[-0.03em] leading-none font-mono-tabular text-white"
                 aria-live="off"
               >
                 {formatClock(displayMs)}
@@ -641,7 +640,7 @@ export function PomodoroCard(props: {
             <button
               type="button"
               onClick={handlePrimaryAction}
-              className="emil-press h-10 min-w-[112px] px-5 rounded-full bg-white hover:bg-white/95 text-[#1D4ED8] text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(255,255,255,0.26)] cursor-pointer"
+              className="emil-press h-11 sm:h-10 min-w-[112px] px-5 rounded-full bg-white hover:bg-white/95 text-[#1D4ED8] text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(255,255,255,0.26)] cursor-pointer"
             >
               {isRunning ? (
                 <>
@@ -661,7 +660,7 @@ export function PomodoroCard(props: {
               onClick={onReset}
               aria-label="Reset timer"
               title="Reset timer"
-              className="emil-press w-10 h-10 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center cursor-pointer"
+              className="emil-press w-11 h-11 sm:w-10 sm:h-10 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center cursor-pointer"
             >
               <RotateCcw size={15} strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -671,7 +670,7 @@ export function PomodoroCard(props: {
               onClick={onSkip}
               aria-label="Skip phase"
               title="Skip phase"
-              className="emil-press w-10 h-10 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center cursor-pointer"
+              className="emil-press w-11 h-11 sm:w-10 sm:h-10 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center cursor-pointer"
             >
               <SkipForward size={15} strokeWidth={1.75} aria-hidden="true" />
             </button>

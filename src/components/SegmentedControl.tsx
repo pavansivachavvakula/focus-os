@@ -82,7 +82,7 @@ export function SegmentedControl<T extends string>(props: {
             aria-pressed={active}
             onClick={() => handleSelect(opt.value)}
             className={`emil-press relative inline-flex items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap cursor-pointer ${
-              onBlue ? 'flex-1 h-8 px-2.5 text-[12px]' : compact ? 'h-7 px-3 text-[12px]' : 'px-3 py-1 text-[12px]'
+              onBlue ? 'flex-1 h-8 px-2.5 text-[12px]' : compact ? 'h-8 sm:h-7 px-2.5 sm:px-3 text-[12px]' : 'h-8 sm:h-auto px-2.5 sm:px-3 py-1 text-[12px]'
             } ${
               onBlue
                 ? active

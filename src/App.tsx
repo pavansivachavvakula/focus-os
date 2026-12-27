@@ -143,12 +143,12 @@ export function App(): JSX.Element {
         className="klein-draft-canvas min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col text-[var(--text-primary)]"
       >
         <Header {...headerProps} />
-        <main className="world-panel flex-1 min-h-0 w-full max-w-[960px] mx-auto p-4 lg:p-6 flex flex-col gap-3">
+        <main className="world-panel flex-1 min-h-0 w-full max-w-[960px] mx-auto p-3 sm:p-4 lg:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3">
           <div className="shrink-0">
             <button
               type="button"
               onClick={() => navigateTo('overview')}
-              className="btn-press h-7 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-hover)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              className="btn-press h-8 sm:h-7 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-hover)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <ArrowLeft size={13} strokeWidth={1.75} aria-hidden="true" />
               <span>Back to Overview</span>
@@ -175,12 +175,12 @@ export function App(): JSX.Element {
         className="klein-draft-canvas min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col text-[var(--text-primary)]"
       >
         <Header {...headerProps} />
-        <main className="world-panel flex-1 min-h-0 w-full max-w-[960px] mx-auto p-4 lg:p-6 flex flex-col gap-3">
+        <main className="world-panel flex-1 min-h-0 w-full max-w-[960px] mx-auto p-3 sm:p-4 lg:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3">
           <div className="shrink-0">
             <button
               type="button"
               onClick={() => navigateTo('overview')}
-              className="btn-press h-7 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-hover)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              className="btn-press h-8 sm:h-7 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-hover)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <ArrowLeft size={13} strokeWidth={1.75} aria-hidden="true" />
               <span>Back to Overview</span>
@@ -232,13 +232,13 @@ export function App(): JSX.Element {
         className="klein-rail-grid min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col text-[var(--text-primary)]"
       >
         <Header {...headerProps} />
-        <main className="world-panel flex-1 min-h-0 flex flex-col items-center justify-center p-4 lg:p-6">
+        <main className="world-panel flex-1 min-h-0 flex flex-col items-center justify-center p-3 sm:p-4 lg:p-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="w-full max-w-[440px] flex flex-col gap-3 h-full max-h-[680px]">
             <div className="shrink-0">
               <button
                 type="button"
                 onClick={() => navigateTo('overview')}
-                className="btn-press h-7 px-2.5 rounded-[var(--radius-ctrl)] border border-white/25 bg-white/10 hover:bg-white/20 text-[12px] text-white inline-flex items-center gap-1.5 cursor-pointer"
+                className="btn-press h-8 sm:h-7 px-2.5 rounded-[var(--radius-ctrl)] border border-white/25 bg-white/10 hover:bg-white/20 text-[12px] text-white inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ArrowLeft size={13} strokeWidth={1.75} aria-hidden="true" />
                 <span>Back to Overview</span>
@@ -275,7 +275,7 @@ export function App(): JSX.Element {
       <div className="klein-draft-canvas flex flex-col min-h-0">
         <Header {...headerProps} />
 
-        <main className="flex-1 min-h-0 p-4 lg:p-5 flex flex-col gap-4">
+        <main className="flex-1 min-h-0 p-3 sm:p-4 lg:p-5 flex flex-col gap-3 sm:gap-4">
           <div className="world-panel flex-[1.12] min-h-[300px] lg:min-h-0 flex flex-col">
             <TodoCard
               tasks={state.tasks}
@@ -318,7 +318,7 @@ export function App(): JSX.Element {
         </main>
       </div>
 
-      <aside className="world-panel min-h-[420px] lg:min-h-0 flex flex-col">
+      <aside className="world-panel min-h-[420px] lg:min-h-0 flex flex-col pb-[env(safe-area-inset-bottom)] lg:pb-0">
         <PomodoroCard
           config={state.pomodoroConfig}
           session={state.pomodoroSession}

@@ -364,13 +364,13 @@ export function TodoCard(props: {
           onChange={(e) => setNewTitle(e.target.value)}
           placeholder="Add a task..."
           aria-label="New task title"
-          className="flex-1 min-w-[140px] h-8 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--segment-track)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] transition-[border-color] duration-150"
+          className="w-full sm:w-auto sm:flex-1 min-w-[140px] h-9 sm:h-8 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--segment-track)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] transition-[border-color] duration-150"
         />
 
         <div
           role="radiogroup"
           aria-label="Task priority"
-          className="inline-flex items-center gap-0.5 p-0.5 h-8 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--segment-track)] shrink-0"
+          className="inline-flex items-center gap-0.5 p-0.5 h-9 sm:h-8 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--segment-track)] shrink-0"
         >
           {PRIORITY_GROUPS.map((opt, index) => {
             const selected = priority === opt.value;
@@ -412,9 +412,10 @@ export function TodoCard(props: {
         <button
           type="submit"
           aria-label="Add task"
-          className="btn-press h-8 w-8 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] shrink-0 transition-[background-color,transform] duration-150 cursor-pointer"
+          className="btn-press h-9 px-3 sm:px-0 sm:h-8 sm:w-8 ml-auto sm:ml-0 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] shrink-0 transition-[background-color,transform] duration-150 cursor-pointer"
         >
           <Plus size={16} strokeWidth={2} />
+          <span className="sm:hidden text-[12px] font-semibold ml-1">Add</span>
         </button>
       </form>
 
@@ -479,7 +480,7 @@ export function TodoCard(props: {
                         key={task.id}
                         data-task-row=""
                         data-task-id={task.id}
-                        className={`group flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-ctrl)] border transition-[background-color,border-color] duration-150 ${
+                        className={`group flex flex-wrap sm:flex-nowrap items-center gap-x-2.5 gap-y-1.5 sm:gap-2.5 px-2.5 py-2 rounded-[var(--radius-ctrl)] border transition-[background-color,border-color] duration-150 ${
                           isPinned
                             ? 'klein-pinned-row border-[var(--border-hairline)]'
                             : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/45 hover:bg-[var(--bg-elevated)]/70'
@@ -515,7 +516,7 @@ export function TodoCard(props: {
 
                         <span className="sr-only">{task.priority} priority</span>
 
-                        <div className="flex-1 min-w-0">
+                        <div className="flex-1 min-w-0 basis-[calc(100%-30px)] sm:basis-auto">
                           {isEditing ? (
                             <input
                               ref={editInputRef}
@@ -531,7 +532,7 @@ export function TodoCard(props: {
                             <span
                               onDoubleClick={() => beginEdit(task)}
                               title={task.title}
-                              className={`block truncate text-[13px] leading-snug select-text ${
+                              className={`block line-clamp-2 sm:truncate text-[13px] leading-snug select-text ${
                                 task.completed
                                   ? 'text-[var(--text-muted)] line-through'
                                   : 'text-[var(--text-primary)] font-medium'
@@ -542,7 +543,7 @@ export function TodoCard(props: {
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="w-full sm:w-auto flex items-center justify-end gap-1 pl-7 sm:pl-0 shrink-0">
                           <div className="row-actions flex items-center gap-0.5">
                             {!task.completed && (
                               <button
@@ -550,7 +551,7 @@ export function TodoCard(props: {
                                 aria-label={`Move "${task.title}" to ${nextMeta.sectionLabel}`}
                                 title={`Move to ${nextMeta.sectionLabel}`}
                                 onClick={() => handleCyclePriority(task)}
-                                className="btn-press h-6 px-1.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-surface)] inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
+                                className="btn-press h-7 sm:h-6 px-1.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-surface)] inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
                               >
                                 <span
                                   aria-hidden="true"
@@ -568,7 +569,7 @@ export function TodoCard(props: {
                                 aria-label={`Pin "${task.title}" to timer`}
                                 title="Pin to timer"
                                 onClick={() => onPin(task.id)}
-                                className="btn-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] inline-flex items-center justify-center cursor-pointer"
+                                className="btn-press h-7 w-7 sm:h-6 sm:w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] inline-flex items-center justify-center cursor-pointer"
                               >
                                 <Target size={13.5} strokeWidth={1.5} />
                               </button>
@@ -580,7 +581,7 @@ export function TodoCard(props: {
                                 aria-label={`Edit "${task.title}"`}
                                 title="Edit task"
                                 onClick={() => beginEdit(task)}
-                                className="btn-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
+                                className="btn-press h-7 w-7 sm:h-6 sm:w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
                               >
                                 <Pencil size={12.5} strokeWidth={1.5} />
                               </button>
@@ -591,7 +592,7 @@ export function TodoCard(props: {
                               aria-label={`Delete "${task.title}"`}
                               title="Delete task"
                               onClick={() => handleDeleteWithFlip(task.id)}
-                              className="btn-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--rose)] hover:bg-[var(--rose-soft)] inline-flex items-center justify-center cursor-pointer"
+                              className="btn-press h-7 w-7 sm:h-6 sm:w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--rose)] hover:bg-[var(--rose-soft)] inline-flex items-center justify-center cursor-pointer"
                             >
                               <Trash2 size={13} strokeWidth={1.5} />
                             </button>

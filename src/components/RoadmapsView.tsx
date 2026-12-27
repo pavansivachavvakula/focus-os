@@ -60,7 +60,7 @@ function StatusPopover(props: {
       role="menu"
       aria-label="Set topic status"
       onClick={(e) => e.stopPropagation()}
-      className={`roadmap-popover popover-surface absolute bottom-[calc(100%+8px)] ${alignClass} z-50 inline-flex items-stretch rounded-[10px] border-[1.5px] border-[var(--border-hover)] overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.42)] whitespace-nowrap`}
+      className={`roadmap-popover popover-surface absolute bottom-[calc(100%+8px)] ${alignClass} z-50 hidden sm:inline-flex items-stretch rounded-[10px] border-[1.5px] border-[var(--border-hover)] overflow-hidden shadow-[0_12px_28px_rgba(0,0,0,0.42)] whitespace-nowrap`}
     >
       <button
         type="button"
@@ -156,7 +156,7 @@ function HoldToResetButton(props: {
       }}
       title="Hold to reset roadmap progress"
       aria-label="Hold to reset progress"
-      className="emil-press emil-hold-btn relative overflow-hidden h-7 px-2.5 rounded-full border border-[var(--border-hairline)] hover:border-[var(--rose)]/45 bg-[var(--bg-surface)] text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--rose)] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer select-none touch-none whitespace-nowrap"
+      className="emil-press emil-hold-btn relative overflow-hidden h-8 sm:h-7 px-2.5 rounded-full border border-[var(--border-hairline)] hover:border-[var(--rose)]/45 bg-[var(--bg-surface)] text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--rose)] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer select-none touch-none whitespace-nowrap"
     >
       <span
         aria-hidden="true"
@@ -230,6 +230,19 @@ export function RoadmapsView(props: {
     () => computeRoadmapStats(activeRoadmap, progress),
     [activeRoadmap, progress],
   );
+  const nodeLabelById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of activeRoadmap.milestones) {
+      map.set(m.id, m.title);
+      for (const side of [m.left, m.right]) {
+        if (!side) continue;
+        for (const row of side.rows) {
+          for (const topic of row) map.set(topic.id, topic.label);
+        }
+      }
+    }
+    return map;
+  }, [activeRoadmap]);
   const theme = progressTheme(stats.percent);
 
   useEffect(() => {
@@ -398,10 +411,10 @@ export function RoadmapsView(props: {
           aria-expanded={isOpen}
           aria-haspopup="menu"
           onClick={() => setOpenNodeId(isOpen ? null : node.id)}
-          className={`emil-press w-full px-3 py-2 rounded-[8px] text-center leading-snug cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+          className={`emil-press w-full px-2 sm:px-3 py-2 rounded-[8px] text-center leading-snug cursor-pointer inline-flex items-center justify-center gap-1.5 ${
             kind === 'milestone'
-              ? 'roadmap-milestone-node text-[12.5px] font-semibold min-h-[38px]'
-              : 'roadmap-topic-node text-[12px] font-medium min-h-[34px]'
+              ? 'roadmap-milestone-node text-[12.5px] font-semibold min-h-[42px] sm:min-h-[38px]'
+              : 'roadmap-topic-node text-[12px] font-medium min-h-[38px] sm:min-h-[34px]'
           } ${matches ? 'opacity-100' : 'opacity-25'} ${
             isOpen ? 'ring-2 ring-[var(--accent)] ring-offset-1 ring-offset-[var(--bg-canvas)]' : ''
           }`}
@@ -455,11 +468,15 @@ export function RoadmapsView(props: {
           >
             {row.map((topic, colIdx) => {
               const align =
-                side === 'left' && colIdx === 0
-                  ? 'left'
-                  : side === 'right' && colIdx === row.length - 1
-                    ? 'right'
-                    : 'center';
+                row.length > 1
+                  ? colIdx === 0
+                    ? 'left'
+                    : colIdx === row.length - 1
+                      ? 'right'
+                      : 'center'
+                  : side === 'left'
+                    ? 'left'
+                    : 'right';
               return renderNodeButton(topic, 'topic', align);
             })}
           </div>
@@ -469,30 +486,30 @@ export function RoadmapsView(props: {
 
     if (group.boxed) {
       return (
-        <div className="roadmap-group-box p-3 w-full max-w-[320px]">{content}</div>
+        <div className="roadmap-group-box p-3 w-full md:max-w-[320px]">{content}</div>
       );
     }
-    return <div className="w-full max-w-[300px]">{content}</div>;
+    return <div className="w-full md:max-w-[300px]">{content}</div>;
   };
 
   const hasAnyProgress = stats.done + stats.learning + stats.skipped > 0;
 
   return (
-    <section aria-label="Roadmaps" className="flex-1 min-h-0 flex flex-col overflow-hidden">
+    <section aria-label="Roadmaps" className="flex-1 min-h-0 flex flex-col lg:overflow-hidden">
       {/* Sticky Top Control Bar + Glowing Progress Track */}
-      <div className="apple-glass-chrome sticky top-0 z-30 border-b border-[var(--border-hairline)] shrink-0">
-        <div className="max-w-[1160px] mx-auto px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+      <div className="apple-glass-chrome relative lg:sticky lg:top-0 z-20 lg:z-30 border-b border-[var(--border-hairline)] shrink-0">
+        <div className="max-w-[1160px] mx-auto px-3 sm:px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
             <button
               type="button"
               onClick={onBack}
               aria-label="Back to overview"
-              className="emil-press h-7 w-7 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0 cursor-pointer"
+              className="emil-press h-8 w-8 sm:h-7 sm:w-7 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center shrink-0 cursor-pointer"
             >
               <ChevronLeft size={15} strokeWidth={1.9} aria-hidden="true" />
             </button>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1">
               {allRoadmaps.map((rm) => {
                 const active = rm.id === activeRoadmap.id;
                 return (
@@ -505,7 +522,7 @@ export function RoadmapsView(props: {
                       setOpenNodeId(null);
                       setAddingMilestone(false);
                     }}
-                    className={`emil-press h-7 px-3 rounded-full border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
+                    className={`emil-press h-8 sm:h-7 px-3 rounded-full border text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                       active
                         ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)] font-semibold'
                         : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]'
@@ -519,7 +536,7 @@ export function RoadmapsView(props: {
               <button
                 type="button"
                 onClick={() => setCreatingRoadmap((v) => !v)}
-                className="emil-press h-7 px-2.5 rounded-full border border-dashed border-[var(--border-hover)] bg-transparent hover:bg-[var(--bg-elevated)] text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                className="emil-press h-8 sm:h-7 px-2.5 rounded-full border border-dashed border-[var(--border-hover)] bg-transparent hover:bg-[var(--bg-elevated)] text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >
                 <Plus size={12.5} strokeWidth={2} aria-hidden="true" />
                 <span>New</span>
@@ -527,41 +544,43 @@ export function RoadmapsView(props: {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div
-              role="group"
-              aria-label="Filter topics by status"
-              className="inline-flex items-center gap-0.5 p-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--segment-track)]"
-            >
-              {(
-                [
-                  { id: 'all', label: 'All', count: stats.total },
-                  { id: 'learning', label: 'Learning', count: stats.learning },
-                  { id: 'done', label: 'Done', count: stats.done },
-                  { id: 'skip', label: 'Skip', count: stats.skipped },
-                ] as const
-              ).map((item) => {
-                const active = statusFilter === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setStatusFilter(item.id)}
-                    className={`emil-press h-6 px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
-                      active
-                        ? 'segment-active-pill border text-[var(--text-primary)] font-semibold'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    <span className="font-mono-tabular text-[10px] opacity-80">{item.count}</span>
-                  </button>
-                );
-              })}
+          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+            <div className="overflow-x-auto no-scrollbar max-w-full">
+              <div
+                role="group"
+                aria-label="Filter topics by status"
+                className="inline-flex items-center gap-0.5 p-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--segment-track)]"
+              >
+                {(
+                  [
+                    { id: 'all', label: 'All', count: stats.total },
+                    { id: 'learning', label: 'Learning', count: stats.learning },
+                    { id: 'done', label: 'Done', count: stats.done },
+                    { id: 'skip', label: 'Skip', count: stats.skipped },
+                  ] as const
+                ).map((item) => {
+                  const active = statusFilter === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setStatusFilter(item.id)}
+                      className={`emil-press h-7 sm:h-6 px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
+                        active
+                          ? 'segment-active-pill border text-[var(--text-primary)] font-semibold'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      <span className="font-mono-tabular text-[10px] opacity-80">{item.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="relative">
+            <div className="relative flex-1 min-w-[130px] sm:flex-none">
               <Search
                 size={12.5}
                 strokeWidth={1.7}
@@ -574,7 +593,7 @@ export function RoadmapsView(props: {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search topics..."
                 aria-label="Search roadmap topics"
-                className="h-7 w-36 sm:w-44 pl-7 pr-2.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+                className="h-8 sm:h-7 w-full sm:w-44 pl-7 pr-2.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
               />
             </div>
 
@@ -592,7 +611,7 @@ export function RoadmapsView(props: {
                 }}
                 aria-label={`Delete roadmap ${activeRoadmap.title}`}
                 title="Delete custom roadmap"
-                className="emil-press h-7 w-7 rounded-full border border-[var(--border-hairline)] hover:border-[var(--rose)]/50 text-[var(--text-muted)] hover:text-[var(--rose)] inline-flex items-center justify-center cursor-pointer"
+                className="emil-press h-8 w-8 sm:h-7 sm:w-7 rounded-full border border-[var(--border-hairline)] hover:border-[var(--rose)]/50 text-[var(--text-muted)] hover:text-[var(--rose)] inline-flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <Trash2 size={12.5} strokeWidth={1.65} aria-hidden="true" />
               </button>
@@ -601,7 +620,7 @@ export function RoadmapsView(props: {
         </div>
 
         {/* Glowing Progress Summary Strip */}
-        <div className="max-w-[1160px] mx-auto px-4 lg:px-6 pb-2.5 flex items-center gap-3">
+        <div className="max-w-[1160px] mx-auto px-3 sm:px-4 lg:px-6 pb-2.5 flex items-center gap-3">
           <span
             className="px-2 py-0.5 rounded-full font-mono-tabular text-[10.5px] font-bold tracking-[0.02em] shrink-0"
             style={{ backgroundColor: `${theme.color}26`, color: theme.color }}
@@ -637,7 +656,7 @@ export function RoadmapsView(props: {
       </div>
 
       {/* Scrollable Roadmap Diagram Canvas */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 lg:px-6 py-6">
+      <div className="flex-1 min-h-0 lg:overflow-y-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6 pb-[max(6rem,calc(env(safe-area-inset-bottom)+5rem))] sm:pb-10">
         <div className="max-w-[1120px] mx-auto flex flex-col gap-6">
           {/* Create Custom Roadmap Inline Sheet */}
           {creatingRoadmap && (
@@ -697,7 +716,7 @@ export function RoadmapsView(props: {
 
           {/* Top Diagram Header (Related Roadmaps + Center Title + Status Legend) */}
           <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_280px_minmax(0,1fr)] items-start gap-4">
-            <div className="flex justify-center md:justify-end">
+            <div className="hidden md:flex justify-end md:order-1">
               {activeRoadmap.related && activeRoadmap.related.length > 0 && (
                 <div className="roadmap-group-box p-3.5 w-full max-w-[260px]">
                   <div className="text-[11.5px] font-semibold text-[var(--text-primary)] mb-2">
@@ -723,9 +742,9 @@ export function RoadmapsView(props: {
               )}
             </div>
 
-            <div className="text-center flex flex-col items-center gap-1.5 py-2">
+            <div className="order-1 md:order-2 text-center flex flex-col items-center gap-1.5 py-2">
               <div className="h-6 border-l-2 border-dotted border-[var(--accent)]/60" aria-hidden="true" />
-              <h1 className="text-[26px] font-bold tracking-[-0.03em] leading-tight text-[var(--text-primary)]">
+              <h1 className="text-[24px] sm:text-[26px] font-bold tracking-[-0.03em] leading-tight text-[var(--text-primary)]">
                 {activeRoadmap.title}
               </h1>
               <p className="text-[12px] text-[var(--text-muted)] max-w-[260px]">
@@ -733,23 +752,23 @@ export function RoadmapsView(props: {
               </p>
             </div>
 
-            <div className="flex justify-center md:justify-start">
-              <div className="roadmap-group-box p-3.5 w-full max-w-[260px]">
-                <div className="text-[11.5px] font-semibold text-[var(--text-primary)] mb-2">
-                  Click any node to update
+            <div className="order-2 md:order-3 flex justify-center md:justify-start">
+              <div className="roadmap-group-box p-3 md:p-3.5 w-full md:max-w-[260px]">
+                <div className="text-[11.5px] font-semibold text-[var(--text-primary)] mb-2 text-center md:text-left">
+                  Select any node to update
                 </div>
-                <div className="flex flex-col gap-1.5 text-[11.5px]">
+                <div className="flex flex-row flex-wrap justify-center gap-x-4 gap-y-1.5 md:flex-col text-[11.5px]">
                   <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
                     <span className="w-3 h-3 rounded-[4px] bg-violet-500/35 border border-violet-400" />
-                    Learning <span className="font-mono-tabular text-[10px] text-[var(--text-muted)] ml-auto">key 1</span>
+                    Learning <span className="hidden sm:inline font-mono-tabular text-[10px] text-[var(--text-muted)] md:ml-auto">key 1</span>
                   </span>
                   <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
                     <span className="w-3 h-3 rounded-[4px] bg-emerald-500/30 border border-emerald-400" />
-                    Done <span className="font-mono-tabular text-[10px] text-[var(--text-muted)] ml-auto">key 2</span>
+                    Done <span className="hidden sm:inline font-mono-tabular text-[10px] text-[var(--text-muted)] md:ml-auto">key 2</span>
                   </span>
                   <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
                     <span className="w-3 h-3 rounded-[4px] bg-slate-500/20 border border-slate-400/50" />
-                    Skip <span className="font-mono-tabular text-[10px] text-[var(--text-muted)] ml-auto">key 3</span>
+                    Skip <span className="hidden sm:inline font-mono-tabular text-[10px] text-[var(--text-muted)] md:ml-auto">key 3</span>
                   </span>
                 </div>
               </div>
@@ -786,11 +805,15 @@ export function RoadmapsView(props: {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px_minmax(0,1fr)] items-center gap-3 md:gap-0">
+                <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px_minmax(0,1fr)] items-center gap-0">
                   {/* Left Branch */}
-                  <div className="flex items-center justify-center md:justify-end order-2 md:order-1">
+                  <div className="flex flex-col md:flex-row items-center justify-center md:justify-end order-2 md:order-1">
                     {milestone.left && (
                       <>
+                        <span
+                          aria-hidden="true"
+                          className="md:hidden h-3 w-[2px] bg-[var(--accent)]/60 mx-auto"
+                        />
                         {renderBranch(milestone.left, 'left')}
                         <span
                           aria-hidden="true"
@@ -802,7 +825,7 @@ export function RoadmapsView(props: {
 
                   {/* Center Spine Milestone Node */}
                   <div className="relative z-20 flex flex-col items-center gap-1.5 order-1 md:order-2">
-                    <div className="w-full max-w-[220px]">
+                    <div className="w-full max-w-[260px] md:max-w-[220px]">
                       {renderNodeButton(
                         { id: milestone.id, label: milestone.title },
                         'milestone',
@@ -826,9 +849,13 @@ export function RoadmapsView(props: {
                   </div>
 
                   {/* Right Branch */}
-                  <div className="flex items-center justify-center md:justify-start order-3">
+                  <div className="flex flex-col md:flex-row items-center justify-center md:justify-start order-3">
                     {milestone.right && (
                       <>
+                        <span
+                          aria-hidden="true"
+                          className="md:hidden h-3 w-[2px] bg-[var(--accent)]/60 mx-auto"
+                        />
                         <span
                           aria-hidden="true"
                           className="hidden md:block roadmap-dotted-h w-8 shrink-0"
@@ -937,6 +964,93 @@ export function RoadmapsView(props: {
           </div>
         </div>
       </div>
+
+      {/* Mobile Bottom Status Action Sheet */}
+      {openNodeId && (
+        <div
+          role="menu"
+          aria-label="Set topic status"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-50 sm:hidden roadmap-popover popover-surface rounded-[14px] border-[1.5px] border-[var(--border-hover)] p-2.5 shadow-[0_16px_40px_rgba(0,0,0,0.55)] flex flex-col gap-2"
+        >
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="text-[12.5px] font-semibold text-[var(--text-primary)] truncate">
+              {nodeLabelById.get(openNodeId) ?? 'Topic'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setOpenNodeId(null)}
+              aria-label="Close status menu"
+              className="emil-press w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] shrink-0 cursor-pointer"
+            >
+              <X size={15} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={progress[openNodeId] === 'learning'}
+              onClick={(e) =>
+                handleSelectStatus(
+                  openNodeId,
+                  progress[openNodeId] === 'learning' ? null : 'learning',
+                  e.currentTarget,
+                )
+              }
+              className={`emil-press min-h-[42px] px-2 rounded-[10px] border inline-flex items-center justify-center gap-1.5 text-[12.5px] font-medium cursor-pointer ${
+                progress[openNodeId] === 'learning'
+                  ? 'border-violet-400 bg-violet-500/20 text-violet-300'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)]/60 text-[var(--text-primary)]'
+              }`}
+            >
+              <BookOpen size={14} strokeWidth={2} className="text-violet-400" aria-hidden="true" />
+              <span>Learning</span>
+            </button>
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={progress[openNodeId] === 'done'}
+              onClick={(e) =>
+                handleSelectStatus(
+                  openNodeId,
+                  progress[openNodeId] === 'done' ? null : 'done',
+                  e.currentTarget,
+                )
+              }
+              className={`emil-press min-h-[42px] px-2 rounded-[10px] border inline-flex items-center justify-center gap-1.5 text-[12.5px] font-medium cursor-pointer ${
+                progress[openNodeId] === 'done'
+                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)]/60 text-[var(--text-primary)]'
+              }`}
+            >
+              <Check size={14.5} strokeWidth={2.5} className="text-emerald-400" aria-hidden="true" />
+              <span>Done</span>
+            </button>
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={progress[openNodeId] === 'skip'}
+              onClick={(e) =>
+                handleSelectStatus(
+                  openNodeId,
+                  progress[openNodeId] === 'skip' ? null : 'skip',
+                  e.currentTarget,
+                )
+              }
+              className={`emil-press min-h-[42px] px-2 rounded-[10px] border inline-flex items-center justify-center gap-1.5 text-[12.5px] font-medium cursor-pointer ${
+                progress[openNodeId] === 'skip'
+                  ? 'border-slate-400/60 bg-slate-500/25 text-[var(--text-primary)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-elevated)]/60 text-[var(--text-secondary)]'
+              }`}
+            >
+              <X size={14} strokeWidth={2.2} className="text-[var(--text-muted)]" aria-hidden="true" />
+              <span>Skip</span>
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

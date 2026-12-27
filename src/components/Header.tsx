@@ -107,14 +107,14 @@ export function Header(props: {
   return (
     <header
       ref={headerRef}
-      className="relative z-30 h-12 shrink-0 px-4 lg:px-5 flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+      className="relative sticky top-0 lg:static z-30 shrink-0 pt-[env(safe-area-inset-top)] border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]"
     >
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="px-3 sm:px-4 lg:px-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 sm:gap-3 min-h-12 py-1.5 sm:py-0 sm:h-12">
         <button
           type="button"
           onClick={() => onViewChange('overview')}
           aria-label="Focus OS overview"
-          className="btn-press flex items-center gap-2 shrink-0 cursor-pointer"
+          className="order-1 btn-press flex items-center gap-2 shrink-0 cursor-pointer"
         >
           <svg
             width="20"
@@ -144,11 +144,14 @@ export function Header(props: {
         </button>
 
         <span
-          className="hidden sm:block h-4 w-px bg-[var(--border-hairline)] shrink-0"
+          className="hidden sm:block sm:order-2 h-4 w-px bg-[var(--border-hairline)] shrink-0"
           aria-hidden="true"
         />
 
-        <nav aria-label="Workspace sections" className="min-w-0 overflow-x-auto">
+        <nav
+          aria-label="Workspace sections"
+          className="order-3 w-full sm:order-2 sm:w-auto min-w-0 overflow-x-auto no-scrollbar -mx-1 px-1 sm:mx-0 sm:px-0 pb-1 sm:pb-0"
+        >
           <SegmentedControl
             options={NAV_OPTIONS}
             value={activeView}
@@ -157,54 +160,54 @@ export function Header(props: {
             compact
           />
         </nav>
-      </div>
 
-      <div className="flex items-center gap-2 shrink-0">
-        {storageWarning && (
-          <div
-            role="status"
-            title="Changes could not be saved to local storage"
-            aria-label="Warning: changes could not be saved to local storage"
-            className="inline-flex items-center gap-1.5 h-7 px-2 rounded-[var(--radius-ctrl)] border border-[var(--amber)]/35 bg-[var(--amber-soft)] text-[var(--amber)] text-[11px] font-medium"
-          >
-            <AlertTriangle size={13} strokeWidth={1.5} aria-hidden="true" />
-            <span className="hidden md:inline whitespace-nowrap">Storage unavailable</span>
-          </div>
-        )}
+        <div className="order-2 sm:order-3 sm:ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {storageWarning && (
+            <div
+              role="status"
+              title="Changes could not be saved to local storage"
+              aria-label="Warning: changes could not be saved to local storage"
+              className="inline-flex items-center gap-1.5 h-7 px-2 rounded-[var(--radius-ctrl)] border border-[var(--amber)]/35 bg-[var(--amber-soft)] text-[var(--amber)] text-[11px] font-medium"
+            >
+              <AlertTriangle size={13} strokeWidth={1.5} aria-hidden="true" />
+              <span className="hidden md:inline whitespace-nowrap">Storage unavailable</span>
+            </div>
+          )}
 
-        {showLoadExample && (
+          {showLoadExample && (
+            <button
+              type="button"
+              onClick={onLoadExample}
+              className="emil-press h-8 sm:h-7 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1.5 border border-[var(--border-hover)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-surface)] text-[12px] font-medium text-[var(--text-primary)] whitespace-nowrap cursor-pointer"
+            >
+              <Sparkles size={13} strokeWidth={1.5} aria-hidden="true" />
+              <span className="hidden sm:inline">Load example data</span>
+              <span className="sm:hidden">Example</span>
+            </button>
+          )}
+
+          <span className="hidden md:inline text-[12px] text-[var(--text-muted)] font-mono-tabular whitespace-nowrap">
+            {stamp}
+          </span>
+
+          <SoundMenu />
+
           <button
             type="button"
-            onClick={onLoadExample}
-            className="emil-press h-7 px-3 rounded-full inline-flex items-center gap-1.5 border border-[var(--border-hover)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-surface)] text-[12px] font-medium text-[var(--text-primary)] whitespace-nowrap cursor-pointer"
+            onClick={handleToggleTheme}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="emil-press w-9 h-9 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center border border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
-            <Sparkles size={13} strokeWidth={1.5} aria-hidden="true" />
-            <span className="hidden sm:inline">Load example data</span>
-            <span className="sm:hidden">Example</span>
+            <span ref={themeIconRef} className="inline-flex items-center justify-center">
+              {isDark ? (
+                <Sun size={15} strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <Moon size={15} strokeWidth={1.5} aria-hidden="true" />
+              )}
+            </span>
           </button>
-        )}
-
-        <span className="hidden md:inline text-[12px] text-[var(--text-muted)] font-mono-tabular whitespace-nowrap">
-          {stamp}
-        </span>
-
-        <SoundMenu />
-
-        <button
-          type="button"
-          onClick={handleToggleTheme}
-          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="emil-press w-8 h-8 rounded-full inline-flex items-center justify-center border border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-        >
-          <span ref={themeIconRef} className="inline-flex items-center justify-center">
-            {isDark ? (
-              <Sun size={15} strokeWidth={1.5} aria-hidden="true" />
-            ) : (
-              <Moon size={15} strokeWidth={1.5} aria-hidden="true" />
-            )}
-          </span>
-        </button>
+        </div>
       </div>
     </header>
   );

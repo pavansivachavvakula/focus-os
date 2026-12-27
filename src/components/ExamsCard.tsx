@@ -441,7 +441,7 @@ export function ExamsCard(props: {
                 >
                   <div className="min-w-0 flex-1">
                     <div
-                      className={`text-[12.5px] font-medium truncate ${
+                      className={`text-[12.5px] font-medium line-clamp-2 sm:truncate ${
                         isPassed || exam.archived
                           ? 'text-[var(--text-secondary)]'
                           : 'text-[var(--text-primary)]'
@@ -466,7 +466,7 @@ export function ExamsCard(props: {
                         }}
                         aria-label={`Edit ${exam.subject}`}
                         title="Edit"
-                        className="btn-press w-6 h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                        className="btn-press w-7 h-7 sm:w-6 sm:h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
                       >
                         <Pencil size={12} strokeWidth={1.5} aria-hidden="true" />
                       </button>
@@ -479,7 +479,7 @@ export function ExamsCard(props: {
                             exam.archived ? `Unarchive ${exam.subject}` : `Archive ${exam.subject}`
                           }
                           title={exam.archived ? 'Unarchive' : 'Archive'}
-                          className="btn-press w-6 h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                          className="btn-press w-7 h-7 sm:w-6 sm:h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
                         >
                           {exam.archived ? (
                             <ArchiveRestore size={12} strokeWidth={1.5} aria-hidden="true" />
@@ -494,7 +494,7 @@ export function ExamsCard(props: {
                         onClick={() => onDelete(exam.id)}
                         aria-label={`Delete ${exam.subject}`}
                         title="Delete"
-                        className="btn-press w-6 h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--rose)] hover:bg-[var(--rose-soft)] cursor-pointer"
+                        className="btn-press w-7 h-7 sm:w-6 sm:h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--rose)] hover:bg-[var(--rose-soft)] cursor-pointer"
                       >
                         <Trash2 size={12} strokeWidth={1.5} aria-hidden="true" />
                       </button>
@@ -508,7 +508,7 @@ export function ExamsCard(props: {
                           exam.archived ? `Unarchive ${exam.subject}` : `Archive ${exam.subject}`
                         }
                         title={exam.archived ? 'Unarchive' : 'Archive'}
-                        className="btn-press w-6 h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                        className="btn-press w-7 h-7 sm:w-6 sm:h-6 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer"
                       >
                         {exam.archived ? (
                           <ArchiveRestore size={12} strokeWidth={1.5} aria-hidden="true" />

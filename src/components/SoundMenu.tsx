@@ -127,7 +127,7 @@ export function SoundMenu(): JSX.Element {
         aria-label={activeSound ? `Sounds: playing ${activeSound.label}` : 'Sounds'}
         aria-expanded={open}
         aria-controls={popoverId}
-        className={`emil-press h-8 px-3 rounded-full inline-flex items-center gap-1.5 border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
+        className={`emil-press h-9 sm:h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1.5 border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
           activeSound
             ? 'border-[var(--accent)]/70 bg-[var(--accent-soft)] text-[var(--text-primary)] shadow-[0_0_12px_rgba(59,130,246,0.28)]'
             : 'border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -155,7 +155,7 @@ export function SoundMenu(): JSX.Element {
           id={popoverId}
           role="dialog"
           aria-label="Focus sounds"
-          className="emil-popover popover-surface absolute right-0 top-[calc(100%+8px)] z-50 w-72 rounded-[14px] border border-[var(--border-hairline)] p-3 flex flex-col gap-3"
+          className="emil-popover popover-surface fixed left-3 right-3 top-[calc(env(safe-area-inset-top)+56px)] max-h-[calc(100dvh-76px)] overflow-y-auto sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+8px)] sm:max-h-none sm:overflow-visible sm:w-72 z-50 rounded-[14px] border border-[var(--border-hairline)] p-3 flex flex-col gap-3"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
@@ -192,7 +192,7 @@ export function SoundMenu(): JSX.Element {
                     type="button"
                     aria-pressed={isPlaying}
                     onClick={() => handleToggleSound(sound.id)}
-                    className={`btn-press w-full px-2.5 py-2 rounded-[var(--radius-ctrl)] border flex items-center gap-2.5 text-left transition-[background-color,border-color] duration-150 cursor-pointer ${
+                    className={`btn-press w-full px-2.5 py-2.5 sm:py-2 rounded-[var(--radius-ctrl)] border flex items-center gap-2.5 text-left transition-[background-color,border-color] duration-150 cursor-pointer ${
                       isPlaying
                         ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
                         : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/45 hover:bg-[var(--bg-elevated)]/70'
@@ -240,7 +240,7 @@ export function SoundMenu(): JSX.Element {
               type="button"
               onClick={handleToggleMute}
               aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-              className="btn-press w-7 h-7 rounded-[var(--radius-ctrl)] shrink-0 inline-flex items-center justify-center border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="btn-press w-8 h-8 sm:w-7 sm:h-7 rounded-[var(--radius-ctrl)] shrink-0 inline-flex items-center justify-center border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               {muted || volume === 0 ? (
                 <VolumeX size={13.5} strokeWidth={1.6} aria-hidden="true" />
@@ -253,7 +253,7 @@ export function SoundMenu(): JSX.Element {
               Sound volume
             </label>
             <div
-              className="glass-slider-wrap relative flex-1 min-w-0 flex items-center h-6"
+              className="glass-slider-wrap relative flex-1 min-w-0 flex items-center h-8 sm:h-6"
               data-dragging={dragging ? 'true' : 'false'}
             >
               <div className="glass-slider-track w-full">

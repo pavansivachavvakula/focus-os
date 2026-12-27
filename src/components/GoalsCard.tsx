@@ -101,7 +101,7 @@ function HoldToDeleteButton(props: {
       onKeyDown={handleKeyDown}
       aria-label={`Hold to delete "${label}"`}
       title="Hold to delete"
-      className="emil-press emil-hold-btn relative overflow-hidden h-6 w-6 rounded-[var(--radius-ctrl)] border border-transparent hover:border-[var(--rose)]/35 text-[var(--text-muted)] hover:text-[var(--rose)] inline-flex items-center justify-center cursor-pointer select-none touch-none"
+      className="emil-press emil-hold-btn relative overflow-hidden h-8 w-8 sm:h-6 sm:w-6 rounded-[var(--radius-ctrl)] border border-transparent hover:border-[var(--rose)]/35 text-[var(--text-muted)] hover:text-[var(--rose)] inline-flex items-center justify-center cursor-pointer select-none touch-none"
     >
       <span
         aria-hidden="true"
@@ -338,7 +338,7 @@ export function GoalsCard(props: {
           </h2>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5">
           {/* Clipped tab switcher */}
           <div
             role="group"
@@ -351,7 +351,7 @@ export function GoalsCard(props: {
                 type="button"
                 aria-pressed={activeTab === tab.value}
                 onClick={() => setActiveTab(tab.value)}
-                className="emil-press h-6 px-2.5 rounded-full text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+                className="emil-press h-7 sm:h-6 px-2 sm:px-2.5 rounded-full text-[11px] sm:text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
               >
                 <span>{tab.label}</span>
                 <span className="font-mono-tabular text-[10.5px] text-[var(--text-muted)]">
@@ -371,7 +371,7 @@ export function GoalsCard(props: {
               {STATUS_TABS.map((tab) => (
                 <div
                   key={tab.value}
-                  className="h-6 px-2.5 rounded-full text-[11.5px] font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                  className="h-7 sm:h-6 px-2 sm:px-2.5 rounded-full text-[11px] sm:text-[11.5px] font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap"
                 >
                   <span>{tab.label}</span>
                   <span className="font-mono-tabular text-[10.5px] text-[var(--text-secondary)]">
@@ -670,7 +670,7 @@ export function GoalsCard(props: {
                           aria-label={`Complete "${goal.title}"`}
                           title="Mark complete"
                           onClick={(e) => handleCompleteGoal(goal.id, e.currentTarget)}
-                          className="emil-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--emerald)] hover:bg-[var(--emerald-soft)] inline-flex items-center justify-center cursor-pointer"
+                          className="emil-press h-8 w-8 sm:h-6 sm:w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--emerald)] hover:bg-[var(--emerald-soft)] inline-flex items-center justify-center cursor-pointer"
                         >
                           <CheckCircle2 size={14} strokeWidth={1.6} />
                         </button>
@@ -679,7 +679,7 @@ export function GoalsCard(props: {
                           aria-label={`Move "${goal.title}" to Up Next`}
                           title="Move to Up Next"
                           onClick={() => onSetStatus(goal.id, 'up_next')}
-                          className="emil-press emil-row-actions h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
+                          className="emil-press emil-row-actions h-8 w-8 sm:h-6 sm:w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
                         >
                           <Clock size={13} strokeWidth={1.55} />
                         </button>
@@ -689,7 +689,7 @@ export function GoalsCard(props: {
                             aria-label={`Edit "${goal.title}"`}
                             title="Edit goal"
                             onClick={() => beginEdit(goal)}
-                            className="emil-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
+                            className="emil-press h-8 w-8 sm:h-6 sm:w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
                           >
                             <Pencil size={12.5} strokeWidth={1.55} />
                           </button>
@@ -749,7 +749,7 @@ export function GoalsCard(props: {
                             role="radio"
                             aria-checked={activeIdx === i}
                             onClick={(e) => handleProgressChange(goal, step, e.currentTarget)}
-                            className="emil-press h-7 rounded-full font-mono-tabular text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                            className="emil-press h-8 sm:h-7 rounded-full font-mono-tabular text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                           >
                             {step}%
                           </button>
@@ -769,7 +769,7 @@ export function GoalsCard(props: {
                           {PROGRESS_MILESTONES.map((step) => (
                             <div
                               key={step}
-                              className="h-7 rounded-full font-mono-tabular text-[11px] font-semibold text-white inline-flex items-center justify-center"
+                              className="h-8 sm:h-7 rounded-full font-mono-tabular text-[11px] font-semibold text-white inline-flex items-center justify-center"
                             >
                               {step}%
                             </div>
@@ -820,7 +820,7 @@ export function GoalsCard(props: {
                           type="button"
                           aria-label={`Edit "${goal.title}"`}
                           onClick={() => beginEdit(goal)}
-                          className="emil-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
+                          className="emil-press h-8 w-8 sm:h-6 sm:w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
                         >
                           <Pencil size={12.5} strokeWidth={1.55} />
                         </button>

@@ -109,7 +109,7 @@ function HoldToDeleteButton(props: {
       onKeyDown={handleKeyDown}
       aria-label={`Hold to delete "${label}"`}
       title="Hold to delete"
-      className="emil-press emil-hold-btn relative overflow-hidden h-7 w-7 rounded-[var(--radius-ctrl)] border border-transparent hover:border-[var(--rose)]/35 text-[var(--text-muted)] hover:text-[var(--rose)] inline-flex items-center justify-center cursor-pointer select-none touch-none"
+      className="emil-press emil-hold-btn relative overflow-hidden h-8 w-8 sm:h-7 sm:w-7 rounded-[var(--radius-ctrl)] border border-transparent hover:border-[var(--rose)]/35 text-[var(--text-muted)] hover:text-[var(--rose)] inline-flex items-center justify-center cursor-pointer select-none touch-none"
     >
       <span
         aria-hidden="true"
@@ -282,9 +282,9 @@ export function TasksView(props: {
       aria-label="Tasks workspace"
       className="flex-1 min-h-0 overflow-y-auto"
     >
-      <div className="w-full max-w-[780px] mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-5">
+      <div className="w-full max-w-[780px] mx-auto px-3 sm:px-6 py-4 sm:py-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col gap-5">
         {/* Top Row: Back + Title + Primary Action */}
-        <header className="flex items-center justify-between gap-3">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -311,7 +311,7 @@ export function TasksView(props: {
                 onClick={onClearCompleted}
                 className="emil-press h-8 px-2.5 rounded-[var(--radius-ctrl)] text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--rose)] hover:bg-[var(--rose-soft)] cursor-pointer"
               >
-                Clear Completed
+                Clear <span className="hidden sm:inline">Completed</span>
               </button>
             )}
             <button
@@ -329,7 +329,7 @@ export function TasksView(props: {
         {/* Controls Bar: Clipped Tab Bar + Priority Filter + Search + Sort */}
         <div className="flex flex-col gap-2.5">
           {/* Clip-path duplicated tab bar for seamless color transition */}
-          <div className="relative inline-grid grid-cols-4 self-start p-1 rounded-full border border-[var(--border-hairline)] bg-[var(--segment-track)] select-none">
+          <div className="relative grid grid-cols-4 w-full sm:w-auto sm:inline-grid sm:self-start p-1 rounded-full border border-[var(--border-hairline)] bg-[var(--segment-track)] select-none">
             {SMART_TABS.map((tab) => (
               <button
                 key={tab.id}
@@ -339,7 +339,7 @@ export function TasksView(props: {
                   setSmartList(tab.id);
                   if (tab.id === 'today') setNewDueDate(todayKey);
                 }}
-                className="emil-press h-7 px-3 sm:px-4 rounded-full text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                className="emil-press h-8 sm:h-7 px-1.5 sm:px-4 rounded-full text-[11px] sm:text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer"
               >
                 <span>{tab.label}</span>
                 <span className="font-mono-tabular text-[10.5px] text-[var(--text-muted)]">
@@ -360,7 +360,7 @@ export function TasksView(props: {
               {SMART_TABS.map((tab) => (
                 <div
                   key={tab.id}
-                  className="h-7 px-3 sm:px-4 rounded-full text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="h-8 sm:h-7 px-1.5 sm:px-4 rounded-full text-[11px] sm:text-[12px] font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap"
                 >
                   <span>{tab.label}</span>
                   <span className="font-mono-tabular text-[10.5px] opacity-85">
@@ -373,7 +373,7 @@ export function TasksView(props: {
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Quiet Priority Filter */}
-            <div role="group" aria-label="Filter by priority" className="inline-flex items-center gap-1">
+            <div role="group" aria-label="Filter by priority" className="inline-flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
               {(['all', 'high', 'medium', 'low'] as const).map((p) => {
                 const active = priorityFilter === p;
                 const meta = p === 'all' ? null : PRIORITY_META[p];
@@ -383,7 +383,7 @@ export function TasksView(props: {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setPriorityFilter(p)}
-                    className={`emil-press h-7 px-2.5 rounded-[var(--radius-ctrl)] border text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+                    className={`emil-press h-8 sm:h-7 px-2.5 rounded-[var(--radius-ctrl)] border text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                       active
                         ? 'border-[var(--border-hover)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                         : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
@@ -402,8 +402,8 @@ export function TasksView(props: {
               })}
             </div>
 
-            <div className="flex items-center gap-2 ml-auto">
-              <div className="relative">
+            <div className="w-full sm:w-auto flex items-center gap-2 sm:ml-auto">
+              <div className="relative flex-1 sm:flex-none">
                 <Search
                   size={13}
                   strokeWidth={1.7}
@@ -416,11 +416,11 @@ export function TasksView(props: {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search..."
                   aria-label="Search tasks"
-                  className="h-7 w-40 sm:w-48 pl-7 pr-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] transition-[border-color] duration-150"
+                  className="h-8 sm:h-7 w-full sm:w-48 pl-7 pr-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] transition-[border-color] duration-150"
                 />
               </div>
 
-              <label className="inline-flex items-center gap-1 h-7 px-2 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11.5px] text-[var(--text-muted)] cursor-pointer hover:border-[var(--border-hover)]">
+              <label className="inline-flex items-center gap-1 h-8 sm:h-7 px-2 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11.5px] text-[var(--text-muted)] cursor-pointer hover:border-[var(--border-hover)] shrink-0">
                 <ArrowUpDown size={12} strokeWidth={1.75} aria-hidden="true" />
                 <select
                   value={sortMode}
@@ -657,7 +657,7 @@ export function TasksView(props: {
                     aria-checked={task.completed}
                     aria-label={`Mark "${task.title}" ${task.completed ? 'incomplete' : 'complete'}`}
                     onClick={() => onToggle(task.id)}
-                    className="emil-press mt-[2px] h-[18px] w-[18px] rounded-[4px] border shrink-0 inline-flex items-center justify-center cursor-pointer"
+                    className="emil-press mt-[1px] h-5 w-5 sm:h-[18px] sm:w-[18px] rounded-[4px] border shrink-0 inline-flex items-center justify-center cursor-pointer"
                     style={{
                       backgroundColor: task.completed ? 'var(--emerald)' : 'transparent',
                       borderColor: task.completed ? 'var(--emerald)' : 'var(--border-hover)',
@@ -678,7 +678,7 @@ export function TasksView(props: {
                         style={{ backgroundColor: meta.color }}
                       />
                       <span
-                        className={`text-[13.5px] leading-snug ${
+                        className={`text-[13.5px] leading-snug break-words ${
                           task.completed
                             ? 'text-[var(--text-muted)] line-through'
                             : 'text-[var(--text-primary)] font-medium'
@@ -717,7 +717,7 @@ export function TasksView(props: {
                         }
                         title={isPinned ? 'Unpin from timer' : 'Pin to timer'}
                         onClick={() => onPin(isPinned ? null : task.id)}
-                        className={`emil-press h-7 w-7 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center cursor-pointer ${
+                        className={`emil-press h-8 w-8 sm:h-7 sm:w-7 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center cursor-pointer ${
                           isPinned
                             ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                             : 'text-[var(--text-muted)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)]'
@@ -731,7 +731,7 @@ export function TasksView(props: {
                       aria-label={`Edit "${task.title}"`}
                       title="Edit"
                       onClick={() => beginEdit(task)}
-                      className="emil-press h-7 w-7 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
+                      className="emil-press h-8 w-8 sm:h-7 sm:w-7 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
                     >
                       <Pencil size={13} strokeWidth={1.6} />
                     </button>
