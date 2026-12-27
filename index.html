@@ -9,34 +9,23 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Focus OS" />
-    <meta name="theme-color" content="#0F1115" />
+    <meta name="theme-color" content="#0A1020" />
     <script>
       (function () {
-        var style = 'departure';
         var theme = 'dark';
         try {
           var raw = localStorage.getItem('focus_os_state_v1');
           if (raw) {
             var parsed = JSON.parse(raw);
-            if (parsed) {
-              if (parsed.workspaceStyle === 'klein' || parsed.workspaceStyle === 'departure') {
-                style = parsed.workspaceStyle;
-              }
-              if (parsed.theme === 'light' || parsed.theme === 'dark') {
-                theme = parsed.theme;
-              }
+            if (parsed && (parsed.theme === 'light' || parsed.theme === 'dark')) {
+              theme = parsed.theme;
             }
           }
         } catch (e) {}
-        document.documentElement.dataset.style = style;
         document.documentElement.dataset.theme = theme;
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) {
-          var color =
-            style === 'klein'
-              ? theme === 'light' ? '#F9FAFC' : '#0A1020'
-              : theme === 'light' ? '#F3F2EC' : '#0F1115';
-          meta.setAttribute('content', color);
+          meta.setAttribute('content', theme === 'light' ? '#F9FAFC' : '#0A1020');
         }
       })();
     </script>

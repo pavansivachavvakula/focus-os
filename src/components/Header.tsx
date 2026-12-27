@@ -2,25 +2,20 @@ import { useEffect, useRef, useState, type JSX } from 'react';
 import { AlertTriangle, Moon, Sparkles, Sun } from 'lucide-react';
 import { formatHeaderDate, getLocalDateKey } from '../lib/date';
 import { gsap, prefersReducedMotion, SplitText, useGSAP } from '../lib/gsapSetup';
-import type { ThemeMode, WorkspaceStyle } from '../types';
-import { SegmentedControl } from './SegmentedControl';
-
-const STYLE_OPTIONS: ReadonlyArray<{ value: WorkspaceStyle; label: string }> = [
-  { value: 'departure', label: 'Departure' },
-  { value: 'klein', label: 'Klein Grid' },
-];
+import type { ThemeMode } from '../types';
+import { SoundMenu } from './SoundMenu';
 
 function formatLiveHeaderStamp(now: Date = new Date()): string {
   const date = formatHeaderDate(now);
-  const hh = String(now.getHours()).padStart(2, '0');
+  const rawHours = now.getHours();
+  const period = rawHours >= 12 ? 'PM' : 'AM';
+  const hh = rawHours % 12 || 12;
   const mm = String(now.getMinutes()).padStart(2, '0');
-  return `${date} · ${hh}:${mm}`;
+  return `${date} · ${hh}:${mm} ${period}`;
 }
 
 export function Header(props: {
   theme: ThemeMode;
-  workspaceStyle: WorkspaceStyle;
-  onWorkspaceStyleChange: (style: WorkspaceStyle) => void;
   onToggleTheme: () => void;
   showLoadExample: boolean;
   onLoadExample: () => void;
@@ -28,8 +23,6 @@ export function Header(props: {
 }): JSX.Element {
   const {
     theme,
-    workspaceStyle,
-    onWorkspaceStyleChange,
     onToggleTheme,
     showLoadExample,
     onLoadExample,
@@ -39,7 +32,6 @@ export function Header(props: {
   const [stamp, setStamp] = useState<string>(() => formatLiveHeaderStamp());
   const headerRef = useRef<HTMLElement>(null);
   const brandRef = useRef<HTMLSpanElement>(null);
-  const logoArcRef = useRef<SVGCircleElement>(null);
   const themeIconRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -69,27 +61,15 @@ export function Header(props: {
     () => {
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        const tl = gsap.timeline({ defaults: { ease: 'focusEase' } });
-        if (logoArcRef.current) {
-          tl.fromTo(
-            logoArcRef.current,
-            { drawSVG: '0% 0%' },
-            { drawSVG: '0% 75%', duration: 0.65, ease: 'power3.out' },
-            0
-          );
-        }
         if (brandRef.current) {
           const split = SplitText.create(brandRef.current, { type: 'chars', aria: 'auto' });
-          tl.from(
-            split.chars,
-            {
-              y: 8,
-              autoAlpha: 0,
-              duration: 0.36,
-              stagger: 0.022,
-            },
-            0.05
-          );
+          gsap.from(split.chars, {
+            y: 8,
+            autoAlpha: 0,
+            duration: 0.36,
+            stagger: 0.022,
+            ease: 'focusEase',
+          });
         }
       });
       return () => mm.revert();
@@ -109,14 +89,11 @@ export function Header(props: {
   });
 
   const isDark = theme === 'dark';
-  const isKlein = workspaceStyle === 'klein';
 
   return (
     <header
       ref={headerRef}
-      className={`relative z-30 h-12 shrink-0 px-4 lg:px-5 flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] ${
-        isKlein ? 'bg-[var(--bg-surface)]' : 'bg-[var(--bg-canvas)]'
-      }`}
+      className="relative z-30 h-12 shrink-0 px-4 lg:px-5 flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]"
     >
       <div className="flex items-center gap-3 min-w-0">
         <div className="flex items-center gap-2 shrink-0">
@@ -133,34 +110,11 @@ export function Header(props: {
               y="1.5"
               width="21"
               height="21"
-              rx={isKlein ? '3' : '5'}
-              stroke={isKlein ? 'var(--text-primary)' : 'var(--border-hover)'}
+              rx="3"
+              stroke="var(--text-primary)"
               strokeWidth="1.5"
             />
-            {isKlein ? (
-              <rect x="7" y="7" width="10" height="10" rx="1.5" fill="var(--accent)" />
-            ) : (
-              <>
-                <circle
-                  cx="12"
-                  cy="12"
-                  r="6"
-                  stroke="var(--border-hairline)"
-                  strokeWidth="1.8"
-                />
-                <circle
-                  ref={logoArcRef}
-                  cx="12"
-                  cy="12"
-                  r="6"
-                  stroke="var(--accent)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  transform="rotate(-90 12 12)"
-                />
-                <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-              </>
-            )}
+            <rect x="7" y="7" width="10" height="10" rx="1.5" fill="var(--accent)" />
           </svg>
           <span
             ref={brandRef}
@@ -168,21 +122,6 @@ export function Header(props: {
           >
             Focus OS
           </span>
-        </div>
-
-        <span
-          className="hidden sm:block h-4 w-px bg-[var(--border-hairline)] shrink-0"
-          aria-hidden="true"
-        />
-
-        <div className="shrink-0">
-          <SegmentedControl
-            options={STYLE_OPTIONS}
-            value={workspaceStyle}
-            onChange={onWorkspaceStyleChange}
-            ariaLabel="Workspace layout style"
-            compact
-          />
         </div>
       </div>
 
@@ -214,6 +153,8 @@ export function Header(props: {
         <span className="hidden md:inline text-[12px] text-[var(--text-muted)] font-mono-tabular whitespace-nowrap">
           {stamp}
         </span>
+
+        <SoundMenu />
 
         <button
           type="button"

@@ -10,7 +10,7 @@ import {
 import { Check, Pencil, Plus, Target, Trash2 } from 'lucide-react';
 import { burstFromElement } from '../lib/burst';
 import { Flip, gsap, prefersReducedMotion, useGSAP } from '../lib/gsapSetup';
-import type { Priority, Task, WorkspaceStyle } from '../types';
+import type { Priority, Task } from '../types';
 import { SegmentedControl } from './SegmentedControl';
 
 type TaskFilter = 'active' | 'completed' | 'all';
@@ -28,7 +28,7 @@ const PRIORITY_GROUPS: ReadonlyArray<{
   {
     value: 'high',
     shortLabel: 'High',
-    sectionLabel: 'High Priority',
+    sectionLabel: 'High',
     ariaLabel: 'High priority',
     dotColor: 'var(--rose)',
     selectedBg: 'var(--rose-soft)',
@@ -38,7 +38,7 @@ const PRIORITY_GROUPS: ReadonlyArray<{
   {
     value: 'medium',
     shortLabel: 'Med',
-    sectionLabel: 'Medium Priority',
+    sectionLabel: 'Medium',
     ariaLabel: 'Medium priority',
     dotColor: 'var(--amber)',
     selectedBg: 'var(--amber-soft)',
@@ -48,7 +48,7 @@ const PRIORITY_GROUPS: ReadonlyArray<{
   {
     value: 'low',
     shortLabel: 'Low',
-    sectionLabel: 'Low Priority',
+    sectionLabel: 'Low',
     ariaLabel: 'Low priority',
     dotColor: 'var(--emerald)',
     selectedBg: 'var(--emerald-soft)',
@@ -70,7 +70,6 @@ const PRIORITY_META: Record<Priority, (typeof PRIORITY_GROUPS)[number]> = {
 };
 
 export function TodoCard(props: {
-  variant: WorkspaceStyle;
   tasks: Task[];
   pinnedTaskId: string | null;
   onAdd: (title: string, priority: Priority) => void;
@@ -82,7 +81,6 @@ export function TodoCard(props: {
   onPin: (id: string | null) => void;
 }): JSX.Element {
   const {
-    variant,
     tasks,
     pinnedTaskId,
     onAdd,
@@ -93,8 +91,6 @@ export function TodoCard(props: {
     onClearCompleted,
     onPin,
   } = props;
-
-  const isDeparture = variant === 'departure';
   const [filter, setFilter] = useState<TaskFilter>('active');
   const [newTitle, setNewTitle] = useState('');
   const [priority, setPriority] = useState<Priority>('medium');
@@ -262,9 +258,7 @@ export function TodoCard(props: {
     if (!task.completed) {
       burstFromElement(el, {
         count: 11,
-        colors: isDeparture
-          ? ['#FACC15', '#34D399', '#F4F5F7']
-          : ['#1D4ED8', '#34D399', '#60A5FA'],
+        colors: ['#1D4ED8', '#34D399', '#60A5FA'],
         velocityMin: 75,
         velocityMax: 185,
       });
@@ -439,7 +433,7 @@ export function TodoCard(props: {
         ) : (
           <div className="flex flex-col gap-3">
             {nonEmptyGroups.map((group) => (
-              <section key={group.value} aria-label={group.sectionLabel} className="flex flex-col gap-1">
+              <section key={group.value} aria-label={group.ariaLabel} className="flex flex-col gap-1">
                 <div className="px-2 py-1 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
@@ -447,12 +441,7 @@ export function TodoCard(props: {
                       className="h-1.5 w-1.5 rounded-full shrink-0"
                       style={{ backgroundColor: group.dotColor }}
                     />
-                    <span
-                      className={`text-[11px] font-semibold ${
-                        isDeparture ? 'tracking-[0.02em]' : 'uppercase tracking-[0.05em]'
-                      }`}
-                      style={{ color: isDeparture ? group.textColor : 'var(--text-secondary)' }}
-                    >
+                    <span className="text-[12px] font-medium tracking-[-0.01em] text-[var(--text-secondary)]">
                       {group.sectionLabel}
                     </span>
                   </div>
@@ -466,7 +455,6 @@ export function TodoCard(props: {
                     const isPinned = !task.completed && pinnedTaskId === task.id;
                     const isEditing = editingId === task.id;
                     const nextMeta = PRIORITY_META[NEXT_PRIORITY[task.priority]];
-                    const currentMeta = PRIORITY_META[task.priority];
 
                     return (
                       <li
@@ -475,9 +463,7 @@ export function TodoCard(props: {
                         data-task-id={task.id}
                         className={`group flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-ctrl)] border transition-[background-color,border-color] duration-150 ${
                           isPinned
-                            ? isDeparture
-                              ? 'departure-pinned-row'
-                              : 'klein-pinned-row border-[var(--border-hairline)]'
+                            ? 'klein-pinned-row border-[var(--border-hairline)]'
                             : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)]/45 hover:bg-[var(--bg-elevated)]/70'
                         }`}
                       >
@@ -524,24 +510,17 @@ export function TodoCard(props: {
                               className="w-full h-7 px-2 rounded-[var(--radius-ctrl)] border border-[var(--accent)] bg-[var(--bg-surface)] text-[13px] text-[var(--text-primary)]"
                             />
                           ) : (
-                            <div className="min-w-0">
-                              <span
-                                onDoubleClick={() => beginEdit(task)}
-                                title={task.title}
-                                className={`block truncate text-[13px] leading-snug select-text ${
-                                  task.completed
-                                    ? 'text-[var(--text-muted)] line-through'
-                                    : 'text-[var(--text-primary)] font-medium'
-                                }`}
-                              >
-                                {task.title}
-                              </span>
-                              {isPinned && isDeparture && (
-                                <span className="block text-[10.5px] font-medium text-[var(--accent)] mt-0.5">
-                                  Focusing
-                                </span>
-                              )}
-                            </div>
+                            <span
+                              onDoubleClick={() => beginEdit(task)}
+                              title={task.title}
+                              className={`block truncate text-[13px] leading-snug select-text ${
+                                task.completed
+                                  ? 'text-[var(--text-muted)] line-through'
+                                  : 'text-[var(--text-primary)] font-medium'
+                              }`}
+                            >
+                              {task.title}
+                            </span>
                           )}
                         </div>
 
@@ -600,20 +579,7 @@ export function TodoCard(props: {
                             </button>
                           </div>
 
-                          {!task.completed && isDeparture && (
-                            <span
-                              className="px-2 py-0.5 rounded-[var(--radius-ctrl)] text-[10.5px] font-semibold font-mono-tabular whitespace-nowrap border"
-                              style={{
-                                backgroundColor: currentMeta.selectedBg,
-                                color: currentMeta.textColor,
-                                borderColor: 'transparent',
-                              }}
-                            >
-                              {currentMeta.shortLabel}
-                            </span>
-                          )}
-
-                          {!task.completed && isPinned && !isDeparture && (
+                          {!task.completed && isPinned && (
                             <button
                               type="button"
                               aria-pressed={true}

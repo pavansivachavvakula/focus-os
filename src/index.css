@@ -3,94 +3,54 @@
 @import 'tailwindcss';
 
 /* ============================================================================
-   Focus OS Dual Architectural Worlds
-   1. departure (Mockup #3 — Departure Board): matte charcoal + #FACC15 band
-   2. klein     (Mockup #9 — Klein Grid): faint drafting grid + #1D4ED8 rail
+   Focus OS — Klein Grid
+   Drafting grid canvas + #1D4ED8 focus rail
    ============================================================================ */
 
 :root,
-:root[data-style="departure"][data-theme="dark"] {
-  --bg-canvas: #0F1115;
-  --bg-surface: #171A21;
-  --bg-surface-solid: #171A21;
-  --bg-elevated: #202530;
-  --segment-track: #0F1218;
-  --segment-active-bg: #262C38;
-  --segment-active-border: #394152;
-  --border-hairline: #262B36;
-  --border-hover: #3B4354;
-  --text-primary: #F4F5F7;
-  --text-secondary: #A9B1BF;
-  --text-muted: #8E97A8;
-  --accent: #FACC15;
-  --accent-hover: #EAB308;
-  --accent-ink: #0B0D10;
-  --accent-soft: rgba(250, 204, 21, 0.14);
-  --band-bg: #FACC15;
-  --band-ink: #0B0D10;
-  --band-pill-bg: #0B0D10;
-  --band-pill-ink: #F4F5F7;
-  --rail-bg: #171A21;
-  --rail-grid: transparent;
-  --rail-ink: #F4F5F7;
-  --rail-muted: #A9B1BF;
-  --draft-grid: transparent;
+:root[data-theme="dark"] {
+  --bg-canvas: #0A1020;
+  --bg-surface: #10182C;
+  --bg-surface-solid: #10182C;
+  --bg-elevated: #17233F;
+  --segment-track: #0C1324;
+  --segment-active-bg: #1E2E52;
+  --segment-active-border: #3B558C;
+  --border-hairline: #233356;
+  --border-hover: #3B558C;
+  --text-primary: #F1F5F9;
+  --text-secondary: #A8B8D6;
+  --text-muted: #93A7CB;
+  --accent: #3B82F6;
+  --accent-hover: #2563EB;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --band-bg: #1D4ED8;
+  --band-ink: #FFFFFF;
+  --band-pill-bg: #FFFFFF;
+  --band-pill-ink: #1D4ED8;
+  --rail-bg: #1D4ED8;
+  --rail-grid: rgba(255, 255, 255, 0.09);
+  --rail-ink: #FFFFFF;
+  --rail-muted: rgba(255, 255, 255, 0.82);
+  --draft-grid: rgba(59, 130, 246, 0.12);
   --rose: #F87171;
   --rose-soft: rgba(239, 68, 68, 0.16);
   --amber: #FBBF24;
   --amber-soft: rgba(245, 158, 11, 0.16);
   --emerald: #34D399;
-  --emerald-soft: rgba(34, 197, 94, 0.16);
-  --slate-soft: rgba(148, 163, 184, 0.14);
-  --radius-card: 10px;
-  --radius-ctrl: 7px;
-  --radius-pill: 7px;
+  --emerald-soft: rgba(16, 185, 129, 0.16);
+  --slate-soft: rgba(148, 163, 184, 0.16);
+  --radius-card: 4px;
+  --radius-ctrl: 4px;
+  --radius-pill: 4px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, monospace;
   color-scheme: dark;
 }
 
-:root[data-style="departure"][data-theme="light"] {
-  --bg-canvas: #F3F2EC;
-  --bg-surface: #FFFFFF;
-  --bg-surface-solid: #FFFFFF;
-  --bg-elevated: #EAE8DF;
-  --segment-track: #E8E6DC;
-  --segment-active-bg: #FFFFFF;
-  --segment-active-border: #C9C5B9;
-  --border-hairline: #DCD9CF;
-  --border-hover: #C2BEB1;
-  --text-primary: #111318;
-  --text-secondary: #484D59;
-  --text-muted: #606572;
-  --accent: #A16207;
-  --accent-hover: #854D0E;
-  --accent-ink: #FFFFFF;
-  --accent-soft: rgba(250, 204, 21, 0.24);
-  --band-bg: #FACC15;
-  --band-ink: #0B0D10;
-  --band-pill-bg: #111318;
-  --band-pill-ink: #FFFFFF;
-  --rail-bg: #FFFFFF;
-  --rail-grid: transparent;
-  --rail-ink: #111318;
-  --rail-muted: #606572;
-  --draft-grid: transparent;
-  --rose: #DC2626;
-  --rose-soft: rgba(220, 38, 38, 0.10);
-  --amber: #B45309;
-  --amber-soft: rgba(217, 119, 6, 0.12);
-  --emerald: #047857;
-  --emerald-soft: rgba(5, 150, 105, 0.12);
-  --slate-soft: rgba(100, 116, 139, 0.10);
-  --radius-card: 10px;
-  --radius-ctrl: 7px;
-  --radius-pill: 7px;
-  color-scheme: light;
-}
-
-:root[data-style="klein"][data-theme="light"] {
+:root[data-theme="light"] {
   --bg-canvas: #F9FAFC;
   --bg-surface: #FFFFFF;
   --bg-surface-solid: #FFFFFF;
@@ -127,45 +87,6 @@
   --radius-ctrl: 4px;
   --radius-pill: 4px;
   color-scheme: light;
-}
-
-:root[data-style="klein"][data-theme="dark"] {
-  --bg-canvas: #0A1020;
-  --bg-surface: #10182C;
-  --bg-surface-solid: #10182C;
-  --bg-elevated: #17233F;
-  --segment-track: #0C1324;
-  --segment-active-bg: #1E2E52;
-  --segment-active-border: #3B558C;
-  --border-hairline: #233356;
-  --border-hover: #3B558C;
-  --text-primary: #F1F5F9;
-  --text-secondary: #A8B8D6;
-  --text-muted: #93A7CB;
-  --accent: #3B82F6;
-  --accent-hover: #2563EB;
-  --accent-ink: #FFFFFF;
-  --accent-soft: rgba(59, 130, 246, 0.16);
-  --band-bg: #1D4ED8;
-  --band-ink: #FFFFFF;
-  --band-pill-bg: #FFFFFF;
-  --band-pill-ink: #1D4ED8;
-  --rail-bg: #1D4ED8;
-  --rail-grid: rgba(255, 255, 255, 0.09);
-  --rail-ink: #FFFFFF;
-  --rail-muted: rgba(255, 255, 255, 0.82);
-  --draft-grid: rgba(59, 130, 246, 0.12);
-  --rose: #F87171;
-  --rose-soft: rgba(239, 68, 68, 0.16);
-  --amber: #FBBF24;
-  --amber-soft: rgba(245, 158, 11, 0.16);
-  --emerald: #34D399;
-  --emerald-soft: rgba(16, 185, 129, 0.16);
-  --slate-soft: rgba(148, 163, 184, 0.16);
-  --radius-card: 4px;
-  --radius-ctrl: 4px;
-  --radius-pill: 4px;
-  color-scheme: dark;
 }
 
 @layer base {
@@ -277,15 +198,6 @@
 .popover-surface {
   background-color: var(--bg-surface-solid);
   box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.35);
-}
-
-.departure-pinned-row {
-  border: 1px solid rgba(250, 204, 21, 0.58);
-  background-color: var(--accent-soft);
-}
-
-:root[data-style="departure"][data-theme="light"] .departure-pinned-row {
-  border-color: #CA8A04;
 }
 
 .klein-pinned-row {

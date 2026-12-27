@@ -18,7 +18,6 @@ import type {
   PomodoroMode,
   PomodoroSessionState,
   Task,
-  WorkspaceStyle,
 } from '../types';
 import { SegmentedControl } from './SegmentedControl';
 
@@ -43,7 +42,6 @@ function parseMinutes(raw: string): number | null {
 }
 
 export function PomodoroCard(props: {
-  variant: WorkspaceStyle;
   config: PomodoroConfig;
   session: PomodoroSessionState;
   pinnedTask: Task | null;
@@ -59,7 +57,6 @@ export function PomodoroCard(props: {
   onSyncMidnight: () => void;
 }): JSX.Element {
   const {
-    variant,
     config,
     session,
     pinnedTask,
@@ -75,11 +72,10 @@ export function PomodoroCard(props: {
     onSyncMidnight,
   } = props;
 
-  const isKlein = variant === 'klein';
-  const ringSize = isKlein ? 204 : 144;
+  const ringSize = 204;
   const ringCenter = ringSize / 2;
-  const ringRadius = isKlein ? 94 : 64;
-  const ringStroke = isKlein ? 4 : 3.5;
+  const ringRadius = 94;
+  const ringStroke = 4;
   const ringCircumference = 2 * Math.PI * ringRadius;
 
   const [displayMs, setDisplayMs] = useState<number>(() => getLiveRemainingMs(session, Date.now()));
@@ -137,9 +133,7 @@ export function PomodoroCard(props: {
           count: 22,
           velocityMin: 120,
           velocityMax: 290,
-          colors: isKlein
-            ? ['#FFFFFF', '#93C5FD', '#34D399']
-            : ['#FACC15', '#FDE047', '#34D399'],
+          colors: ['#FFFFFF', '#93C5FD', '#34D399'],
         });
         onComplete();
       }
@@ -157,7 +151,7 @@ export function PomodoroCard(props: {
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [session, config.soundEnabled, isKlein, onComplete]);
+  }, [session, config.soundEnabled, onComplete]);
 
   // Midnight rollover sync
   useEffect(() => {
@@ -321,7 +315,7 @@ export function PomodoroCard(props: {
     if (!pinnedTask) return;
     burstFromElement(markDoneBtnRef.current, {
       count: 14,
-      colors: isKlein ? ['#FFFFFF', '#93C5FD', '#34D399'] : ['#FACC15', '#34D399'],
+      colors: ['#FFFFFF', '#93C5FD', '#34D399'],
       velocityMin: 90,
       velocityMax: 210,
     });
@@ -329,7 +323,6 @@ export function PomodoroCard(props: {
   };
 
   const isRunning = session.status === 'running';
-  const isFocus = session.mode === 'focus';
   const totalMs = getDurationMs(session.mode, config);
   const remainingFraction = totalMs > 0 ? Math.min(1, Math.max(0, displayMs / totalMs)) : 0;
   const dashOffset = ringCircumference * (1 - remainingFraction);
@@ -515,15 +508,11 @@ export function PomodoroCard(props: {
     </div>
   );
 
-  // ========================================================================
-  // VARIANT B: #9 Klein Grid — Committed Full-Height Right Focus Rail
-  // ========================================================================
-  if (isKlein) {
-    return (
-      <section
-        aria-label="Pomodoro timer"
-        className="klein-rail-grid relative h-full min-h-[380px] flex flex-col justify-between p-5 lg:p-6 text-white border-t lg:border-t-0 lg:border-l border-[var(--border-hairline)]"
-      >
+  return (
+    <section
+      aria-label="Pomodoro timer"
+      className="klein-rail-grid relative h-full min-h-[380px] flex flex-col justify-between p-5 lg:p-6 text-white border-t lg:border-t-0 lg:border-l border-[var(--border-hairline)]"
+    >
         <div className="flex items-center gap-2">
           <div className="flex-1 min-w-0">
             <SegmentedControl
@@ -700,186 +689,6 @@ export function PomodoroCard(props: {
             </p>
           )}
         </div>
-      </section>
-    );
-  }
-
-  // ========================================================================
-  // VARIANT A: #3 Departure Board — Compact High-Contrast Graphite Card
-  // ========================================================================
-  const ringStrokeColor = isFocus ? 'var(--accent)' : 'var(--emerald)';
-
-  return (
-    <section
-      aria-label="Pomodoro timer"
-      className="arch-card relative p-3.5 flex flex-col shrink-0"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <SegmentedControl
-          options={MODE_OPTIONS}
-          value={session.mode}
-          onChange={onModeChange}
-          ariaLabel="Timer mode"
-          compact
-        />
-
-        <div ref={settingsContainerRef} className="relative flex items-center gap-1.5 shrink-0">
-          <button
-            ref={settingsTriggerRef}
-            type="button"
-            onClick={toggleSettings}
-            aria-label="Timer settings"
-            aria-expanded={settingsOpen}
-            aria-controls={popoverId}
-            className="btn-press w-7 h-7 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center border border-transparent hover:border-[var(--border-hairline)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-          >
-            <SlidersHorizontal size={14} strokeWidth={1.5} aria-hidden="true" />
-          </button>
-          {settingsPopover}
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-col items-center">
-        <div
-          ref={dialWrapRef}
-          className="relative flex items-center justify-center"
-          style={{ width: ringSize, height: ringSize }}
-        >
-          <svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`} aria-hidden="true">
-            <circle
-              cx={ringCenter}
-              cy={ringCenter}
-              r={ringRadius}
-              fill="none"
-              stroke="var(--border-hairline)"
-              strokeWidth={ringStroke}
-            />
-            <circle
-              cx={ringCenter}
-              cy={ringCenter}
-              r={ringRadius}
-              fill="none"
-              stroke={ringStrokeColor}
-              strokeOpacity={remainingFraction > 0 ? 1 : 0}
-              strokeWidth={ringStroke}
-              strokeLinecap="round"
-              strokeDasharray={ringCircumference}
-              strokeDashoffset={dashOffset}
-              transform={`rotate(-90 ${ringCenter} ${ringCenter})`}
-              className="transition-[stroke,stroke-opacity] duration-150"
-            />
-          </svg>
-
-          <div className="absolute inset-0 flex flex-col items-center justify-center select-none">
-            <div
-              ref={clockRef}
-              className="text-[32px] font-semibold tracking-[-0.03em] leading-none font-mono-tabular text-[var(--text-primary)]"
-              aria-live="off"
-            >
-              {formatClock(displayMs)}
-            </div>
-            <span
-              ref={modeLabelRef}
-              className="mt-1 text-[11px] font-medium text-[var(--text-muted)]"
-            >
-              {MODE_LABELS[session.mode]}
-            </span>
-            <div
-              className="mt-2 flex items-center gap-1"
-              role="img"
-              aria-label={`${filledDots} of 4 focus sessions completed in current cycle`}
-            >
-              {[0, 1, 2, 3].map((idx) => (
-                <span
-                  key={idx}
-                  aria-hidden="true"
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    idx < filledDots
-                      ? 'bg-[var(--accent)]'
-                      : 'border border-[var(--border-hover)] bg-transparent'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 w-full">
-          <button
-            type="button"
-            onClick={handlePrimaryAction}
-            className={`btn-press h-8 px-3.5 rounded-[var(--radius-ctrl)] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-[background-color,transform] duration-150 ${
-              isFocus
-                ? 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)]'
-                : 'bg-[var(--emerald)] text-[#0B0D10]'
-            }`}
-          >
-            {isRunning ? (
-              <>
-                <Pause size={13} strokeWidth={2} aria-hidden="true" />
-                <span>Pause</span>
-              </>
-            ) : (
-              <>
-                <Play size={13} strokeWidth={2} aria-hidden="true" />
-                <span>{session.status === 'paused' ? 'Resume' : 'Start'}</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onReset}
-            className="btn-press h-8 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] hover:border-[var(--border-hover)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-          >
-            Reset
-          </button>
-
-          <button
-            type="button"
-            onClick={onSkip}
-            className="btn-press h-8 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] hover:border-[var(--border-hover)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-          >
-            Skip
-          </button>
-
-          <span className="font-mono-tabular text-[11px] text-[var(--text-muted)] ml-1">
-            {session.completedToday} today
-          </span>
-        </div>
-      </div>
-
-      <div className="border-t border-[var(--border-hairline)] pt-2.5 mt-3 min-h-[26px] flex items-center">
-        {pinnedTask ? (
-          <div className="flex items-center gap-1.5 w-full min-w-0">
-            <Target size={13} strokeWidth={1.5} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
-            <span className="text-[11.5px] font-medium text-[var(--text-primary)] truncate min-w-0 flex-1" title={pinnedTask.title}>
-              {pinnedTask.title}
-            </span>
-            <button
-              ref={markDoneBtnRef}
-              type="button"
-              onClick={handleMarkDone}
-              className="btn-press h-6 px-2 rounded-[var(--radius-ctrl)] shrink-0 inline-flex items-center gap-1 border border-[var(--border-hairline)] bg-[var(--bg-elevated)] hover:border-[var(--emerald)] text-[11px] font-medium text-[var(--emerald)] cursor-pointer whitespace-nowrap"
-            >
-              <Check size={11} strokeWidth={2} aria-hidden="true" />
-              <span>Done</span>
-            </button>
-            <button
-              type="button"
-              onClick={onUnpinTask}
-              aria-label="Unpin task"
-              className="btn-press w-6 h-6 rounded-[var(--radius-ctrl)] shrink-0 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
-            >
-              <X size={12} strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          </div>
-        ) : (
-          <p className="w-full text-[11.5px] text-[var(--text-muted)] text-center truncate">
-            Pin a task from Tasks to link it here
-          </p>
-        )}
-      </div>
     </section>
   );
 }

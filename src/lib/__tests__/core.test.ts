@@ -29,6 +29,7 @@ import {
   saveState,
 } from '../storage';
 import { focusReducer } from '../../store/useFocusStore';
+import { SOUNDS, getSoundsByCategory } from '../soundscapes';
 
 function createMemoryStorage(): Storage {
   const map = new Map<string, string>();
@@ -510,33 +511,27 @@ describe('focusReducer invariants', () => {
     expect(ignored).toBe(moved);
   });
 
-  it('switches workspaceStyle with native theme polarity and preserves style on example load', () => {
+  it('defaults to dark theme and preserves active theme when loading example data', () => {
     let state = createDefaultState(now);
-    expect(state.workspaceStyle).toBe('departure');
     expect(state.theme).toBe('dark');
-
-    state = focusReducer(state, { type: 'SET_WORKSPACE_STYLE', style: 'klein' });
-    expect(state.workspaceStyle).toBe('klein');
-    expect(state.theme).toBe('light');
-
-    state = focusReducer(state, { type: 'TOGGLE_THEME' });
-    expect(state.workspaceStyle).toBe('klein');
-    expect(state.theme).toBe('dark');
-
-    state = focusReducer(state, { type: 'LOAD_EXAMPLE_DATA', now: now.getTime() });
-    expect(state.workspaceStyle).toBe('klein');
-    expect(state.theme).toBe('dark');
-
-    state = focusReducer(state, { type: 'SET_WORKSPACE_STYLE', style: 'departure' });
-    expect(state.workspaceStyle).toBe('departure');
-    expect(state.theme).toBe('dark');
-  });
-
-  it('preserves active theme when loading example data', () => {
-    let state = createDefaultState(now);
     state = focusReducer(state, { type: 'SET_THEME', theme: 'light' });
     state = focusReducer(state, { type: 'LOAD_EXAMPLE_DATA', now: now.getTime() });
     expect(state.theme).toBe('light');
     expect(state.tasks).toHaveLength(5);
+  });
+});
+
+describe('soundscapes catalog', () => {
+  it('defines 10 unique sounds split evenly into noise and ambient categories', () => {
+    expect(SOUNDS).toHaveLength(10);
+    expect(new Set(SOUNDS.map((s) => s.id)).size).toBe(10);
+
+    const noise = getSoundsByCategory('noise');
+    const ambient = getSoundsByCategory('ambient');
+    expect(noise).toHaveLength(5);
+    expect(ambient).toHaveLength(5);
+
+    expect(noise.map((s) => s.id)).toEqual(expect.arrayContaining(['brown', 'pink', 'white']));
+    expect(ambient.map((s) => s.id)).toEqual(expect.arrayContaining(['birds', 'rain']));
   });
 });

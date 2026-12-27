@@ -9,7 +9,7 @@ import {
   parseLocalDate,
 } from '../lib/date';
 import { gsap, useGSAP } from '../lib/gsapSetup';
-import type { Exam, WorkspaceStyle } from '../types';
+import type { Exam } from '../types';
 
 function getTomorrowDateKey(): string {
   const tomorrow = new Date();
@@ -183,7 +183,6 @@ function ExamForm({
 }
 
 export function ExamsCard(props: {
-  variant: WorkspaceStyle;
   exams: Exam[];
   openComposerSignal?: number;
   onAdd: (e: { subject: string; date: string; notes?: string }) => void;
@@ -191,10 +190,8 @@ export function ExamsCard(props: {
   onToggleArchive: (id: string) => void;
   onDelete: (id: string) => void;
 }): JSX.Element {
-  const { variant, exams, openComposerSignal = 0, onAdd, onUpdate, onToggleArchive, onDelete } =
+  const { exams, openComposerSignal = 0, onAdd, onUpdate, onToggleArchive, onDelete } =
     props;
-
-  const isKlein = variant === 'klein';
   const [showArchived, setShowArchived] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -436,17 +433,10 @@ export function ExamsCard(props: {
                     >
                       {exam.subject}
                     </div>
-                    {isKlein && (
-                      <div className="font-mono-tabular text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
-                        {formatShortLocalDate(exam.date)}
-                        {exam.notes ? ` · ${exam.notes}` : ''}
-                      </div>
-                    )}
-                    {!isKlein && (
-                      <div className="font-mono-tabular text-[11px] text-[var(--text-muted)] mt-0.5">
-                        {formatShortLocalDate(exam.date)}
-                      </div>
-                    )}
+                    <div className="font-mono-tabular text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
+                      {formatShortLocalDate(exam.date)}
+                      {exam.notes ? ` · ${exam.notes}` : ''}
+                    </div>
                   </div>
 
                   <div className="shrink-0 flex items-center gap-1">

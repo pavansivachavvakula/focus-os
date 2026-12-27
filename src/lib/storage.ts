@@ -9,7 +9,6 @@ import type {
   Priority,
   Task,
   ThemeMode,
-  WorkspaceStyle,
 } from '../types';
 import { getLocalDateKey, parseLocalDate } from './date';
 import {
@@ -33,7 +32,6 @@ export const DEFAULT_POMODORO_CONFIG: PomodoroConfig = {
 const VALID_PRIORITIES = new Set<Priority>(['low', 'medium', 'high']);
 const VALID_GOAL_STATUSES = new Set<GoalStatus>(['active', 'up_next', 'completed']);
 const VALID_THEMES = new Set<ThemeMode>(['dark', 'light']);
-const VALID_WORKSPACE_STYLES = new Set<WorkspaceStyle>(['departure', 'klein']);
 const VALID_MODES = new Set<PomodoroMode>(['focus', 'short_break', 'long_break']);
 const VALID_SESSION_STATUSES = new Set<PomodoroSessionState['status']>([
   'idle',
@@ -71,7 +69,6 @@ export function createDefaultState(now: Date = new Date()): FocusOSState {
   return {
     version: 1,
     theme: 'dark',
-    workspaceStyle: 'departure',
     tasks: [],
     exams: [],
     goals: [],
@@ -262,11 +259,6 @@ export function loadState(now: number = Date.now()): FocusOSState {
       typeof parsed.theme === 'string' && VALID_THEMES.has(parsed.theme as ThemeMode)
         ? (parsed.theme as ThemeMode)
         : 'dark';
-    const workspaceStyle: WorkspaceStyle =
-      typeof parsed.workspaceStyle === 'string' &&
-      VALID_WORKSPACE_STYLES.has(parsed.workspaceStyle as WorkspaceStyle)
-        ? (parsed.workspaceStyle as WorkspaceStyle)
-        : 'departure';
     const pomodoroConfig = sanitizeConfig(parsed.pomodoroConfig);
     const tasks = sanitizeTasks(parsed.tasks, now);
     const exams = sanitizeExams(parsed.exams);
@@ -283,7 +275,6 @@ export function loadState(now: number = Date.now()): FocusOSState {
     return {
       version: 1,
       theme,
-      workspaceStyle,
       tasks,
       exams,
       goals,
@@ -424,7 +415,6 @@ export function createExampleState(now: Date = new Date()): FocusOSState {
   return {
     version: 1,
     theme: 'dark',
-    workspaceStyle: 'departure',
     tasks,
     exams,
     goals,

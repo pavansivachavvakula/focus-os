@@ -4,7 +4,7 @@ type WebkitWindow = Window & {
   webkitAudioContext?: typeof AudioContext;
 };
 
-function getAudioContext(): AudioContext | null {
+export function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (audioCtx) return audioCtx;
   const Ctor = window.AudioContext ?? (window as WebkitWindow).webkitAudioContext;

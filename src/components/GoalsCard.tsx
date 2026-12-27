@@ -19,7 +19,7 @@ import {
 import { burstFromElement } from '../lib/burst';
 import { formatShortLocalDate, getLocalDateKey, parseLocalDate } from '../lib/date';
 import { gsap, prefersReducedMotion, useGSAP } from '../lib/gsapSetup';
-import type { Goal, GoalStatus, WorkspaceStyle } from '../types';
+import type { Goal, GoalStatus } from '../types';
 import { SegmentedControl } from './SegmentedControl';
 
 const PROGRESS_MILESTONES = [0, 25, 50, 100] as const;
@@ -39,7 +39,6 @@ function nearestMilestone(progress: number): Milestone {
 }
 
 export function GoalsCard(props: {
-  variant: WorkspaceStyle;
   goals: Goal[];
   onAdd: (g: { title: string; description?: string; status: GoalStatus; targetDate?: string }) => void;
   onUpdate: (id: string, g: { title: string; description?: string; targetDate?: string }) => void;
@@ -47,9 +46,7 @@ export function GoalsCard(props: {
   onSetStatus: (id: string, status: GoalStatus) => void;
   onDelete: (id: string) => void;
 }): JSX.Element {
-  const { variant, goals, onAdd, onUpdate, onSetProgress, onSetStatus, onDelete } = props;
-
-  const isDeparture = variant === 'departure';
+  const { goals, onAdd, onUpdate, onSetProgress, onSetStatus, onDelete } = props;
   const formId = useId();
   const [activeTab, setActiveTab] = useState<GoalStatus>('active');
   const [isAdding, setIsAdding] = useState(false);
@@ -68,6 +65,9 @@ export function GoalsCard(props: {
 
   const addFormRef = useRef<HTMLFormElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const barTrackRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const barFillRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const barSheenRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
 
   const counts: Record<GoalStatus, number> = {
     active: goals.filter((g) => g.status === 'active').length,
@@ -199,8 +199,44 @@ export function GoalsCard(props: {
   }
 
   function handleProgressChange(goal: Goal, nextVal: Milestone, triggerEl?: HTMLElement): void {
+    const prev = Math.min(100, Math.max(0, goal.progress));
     onSetProgress(goal.id, nextVal);
     if (prefersReducedMotion()) return;
+
+    const fillEl = barFillRefs.current.get(goal.id);
+    if (fillEl) {
+      gsap.fromTo(
+        fillEl,
+        { width: `${prev}%` },
+        {
+          width: `${nextVal}%`,
+          duration: 0.45,
+          ease: nextVal > prev ? 'back.out(1.35)' : 'power3.out',
+          overwrite: 'auto',
+        }
+      );
+    }
+
+    const trackEl = barTrackRefs.current.get(goal.id);
+    if (trackEl) {
+      gsap.fromTo(
+        trackEl,
+        { scaleY: 1.55 },
+        { scaleY: 1, duration: 0.32, ease: 'power2.out', overwrite: 'auto' }
+      );
+    }
+
+    if (nextVal > 0) {
+      const sheenEl = barSheenRefs.current.get(goal.id);
+      if (sheenEl) {
+        gsap.fromTo(
+          sheenEl,
+          { xPercent: -120, opacity: 0.85 },
+          { xPercent: 240, opacity: 0, duration: 0.55, ease: 'power2.out', overwrite: 'auto' }
+        );
+      }
+    }
+
     if (triggerEl) {
       gsap.fromTo(
         triggerEl,
@@ -210,9 +246,7 @@ export function GoalsCard(props: {
       if (nextVal === 100 && goal.progress < 100) {
         burstFromElement(triggerEl, {
           count: 16,
-          colors: isDeparture
-            ? ['#FACC15', '#34D399', '#F4F5F7']
-            : ['#1D4ED8', '#34D399', '#60A5FA'],
+          colors: ['#1D4ED8', '#34D399', '#60A5FA'],
           velocityMin: 95,
           velocityMax: 230,
         });
@@ -223,9 +257,7 @@ export function GoalsCard(props: {
   function handleCompleteGoal(goalId: string, btnEl: HTMLButtonElement): void {
     burstFromElement(btnEl, {
       count: 16,
-      colors: isDeparture
-        ? ['#FACC15', '#34D399', '#F4F5F7']
-        : ['#1D4ED8', '#34D399', '#60A5FA'],
+      colors: ['#1D4ED8', '#34D399', '#60A5FA'],
       velocityMin: 100,
       velocityMax: 240,
     });
@@ -575,17 +607,34 @@ export function GoalsCard(props: {
                     {/* Progress track + discrete 0/25/50/100 milestones */}
                     <div className="flex flex-col gap-2 pt-0.5">
                       <div
+                        ref={(el) => {
+                          if (el) barTrackRefs.current.set(goal.id, el);
+                          else barTrackRefs.current.delete(goal.id);
+                        }}
                         aria-hidden="true"
-                        className="h-1.5 w-full rounded-[var(--radius-ctrl)] bg-[var(--border-hairline)] overflow-hidden"
+                        className="relative h-1.5 w-full rounded-[var(--radius-ctrl)] bg-[var(--border-hairline)] overflow-hidden"
                       >
                         <div
-                          className="h-full rounded-[var(--radius-ctrl)] transition-[width,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                          ref={(el) => {
+                            if (el) barFillRefs.current.set(goal.id, el);
+                            else barFillRefs.current.delete(goal.id);
+                          }}
+                          className="relative h-full rounded-[var(--radius-ctrl)] overflow-hidden transition-[background-color] duration-300"
                           style={{
                             width: `${Math.min(100, Math.max(0, goal.progress))}%`,
                             backgroundColor:
                               goal.progress >= 100 ? 'var(--emerald)' : 'var(--accent)',
                           }}
-                        />
+                        >
+                          <span
+                            ref={(el) => {
+                              if (el) barSheenRefs.current.set(goal.id, el);
+                              else barSheenRefs.current.delete(goal.id);
+                            }}
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-y-0 left-0 w-1/2 opacity-0 bg-gradient-to-r from-transparent via-white/75 to-transparent"
+                          />
+                        </div>
                       </div>
 
                       <div

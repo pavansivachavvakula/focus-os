@@ -9,7 +9,6 @@ import type {
   Priority,
   Task,
   ThemeMode,
-  WorkspaceStyle,
 } from '../types';
 import { parseLocalDate } from '../lib/date';
 import {
@@ -32,7 +31,6 @@ import {
 export type FocusAction =
   | { type: 'SET_THEME'; theme: ThemeMode }
   | { type: 'TOGGLE_THEME' }
-  | { type: 'SET_WORKSPACE_STYLE'; style: WorkspaceStyle }
   | { type: 'LOAD_EXAMPLE_DATA'; now?: number }
   | { type: 'ADD_TASK'; title: string; priority: Priority; id?: string; createdAt?: number }
   | { type: 'TOGGLE_TASK'; id: string }
@@ -93,15 +91,9 @@ export function focusReducer(state: FocusOSState, action: FocusAction): FocusOSS
     case 'TOGGLE_THEME':
       return { ...state, theme: state.theme === 'dark' ? 'light' : 'dark' };
 
-    case 'SET_WORKSPACE_STYLE': {
-      const nativeTheme: ThemeMode = action.style === 'klein' ? 'light' : 'dark';
-      if (state.workspaceStyle === action.style && state.theme === nativeTheme) return state;
-      return { ...state, workspaceStyle: action.style, theme: nativeTheme };
-    }
-
     case 'LOAD_EXAMPLE_DATA': {
       const example = createExampleState(new Date(action.now ?? Date.now()));
-      return { ...example, theme: state.theme, workspaceStyle: state.workspaceStyle };
+      return { ...example, theme: state.theme };
     }
 
     case 'ADD_TASK': {
@@ -414,20 +406,11 @@ export function useFocusStore() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = state.theme;
-    document.documentElement.dataset.style = state.workspaceStyle;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      const themeColor =
-        state.workspaceStyle === 'klein'
-          ? state.theme === 'light'
-            ? '#F9FAFC'
-            : '#0A1020'
-          : state.theme === 'light'
-            ? '#F4F3EE'
-            : '#0F1115';
-      meta.setAttribute('content', themeColor);
+      meta.setAttribute('content', state.theme === 'light' ? '#F9FAFC' : '#0A1020');
     }
-  }, [state.theme, state.workspaceStyle]);
+  }, [state.theme]);
 
   const dispatch = useCallback((action: FocusAction) => {
     const next = focusReducer(stateRef.current, action);
@@ -443,10 +426,6 @@ export function useFocusStore() {
     [dispatch],
   );
   const toggleTheme = useCallback(() => dispatch({ type: 'TOGGLE_THEME' }), [dispatch]);
-  const setWorkspaceStyle = useCallback(
-    (style: WorkspaceStyle) => dispatch({ type: 'SET_WORKSPACE_STYLE', style }),
-    [dispatch],
-  );
   const loadExampleData = useCallback(() => dispatch({ type: 'LOAD_EXAMPLE_DATA' }), [dispatch]);
 
   const addTask = useCallback(
@@ -529,7 +508,6 @@ export function useFocusStore() {
     isEmpty,
     setTheme,
     toggleTheme,
-    setWorkspaceStyle,
     loadExampleData,
     addTask,
     toggleTask,

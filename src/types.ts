@@ -2,7 +2,6 @@ export type Priority = 'low' | 'medium' | 'high';
 export type GoalStatus = 'active' | 'up_next' | 'completed';
 export type PomodoroMode = 'focus' | 'short_break' | 'long_break';
 export type ThemeMode = 'dark' | 'light';
-export type WorkspaceStyle = 'departure' | 'klein';
 
 export interface Task {
   id: string;
@@ -51,7 +50,6 @@ export interface PomodoroSessionState {
 export interface FocusOSState {
   version: 1;
   theme: ThemeMode;
-  workspaceStyle: WorkspaceStyle;
   tasks: Task[];
   exams: Exam[];
   goals: Goal[];
