@@ -2,8 +2,17 @@ import { useEffect, useRef, useState, type JSX } from 'react';
 import { AlertTriangle, Moon, Sparkles, Sun } from 'lucide-react';
 import { formatHeaderDate, getLocalDateKey } from '../lib/date';
 import { gsap, prefersReducedMotion, SplitText, useGSAP } from '../lib/gsapSetup';
-import type { ThemeMode } from '../types';
+import type { AppView, ThemeMode } from '../types';
+import { SegmentedControl } from './SegmentedControl';
 import { SoundMenu } from './SoundMenu';
+
+const NAV_OPTIONS: ReadonlyArray<{ value: AppView; label: string }> = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'tasks', label: 'Tasks' },
+  { value: 'exams', label: 'Exams' },
+  { value: 'goals', label: 'Goals' },
+  { value: 'timer', label: 'Timer' },
+];
 
 function formatLiveHeaderStamp(now: Date = new Date()): string {
   const date = formatHeaderDate(now);
@@ -16,6 +25,8 @@ function formatLiveHeaderStamp(now: Date = new Date()): string {
 
 export function Header(props: {
   theme: ThemeMode;
+  activeView: AppView;
+  onViewChange: (view: AppView) => void;
   onToggleTheme: () => void;
   showLoadExample: boolean;
   onLoadExample: () => void;
@@ -23,6 +34,8 @@ export function Header(props: {
 }): JSX.Element {
   const {
     theme,
+    activeView,
+    onViewChange,
     onToggleTheme,
     showLoadExample,
     onLoadExample,
@@ -96,7 +109,12 @@ export function Header(props: {
       className="relative z-30 h-12 shrink-0 px-4 lg:px-5 flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]"
     >
       <div className="flex items-center gap-3 min-w-0">
-        <div className="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => onViewChange('overview')}
+          aria-label="Focus OS overview"
+          className="btn-press flex items-center gap-2 shrink-0 cursor-pointer"
+        >
           <svg
             width="20"
             height="20"
@@ -122,7 +140,22 @@ export function Header(props: {
           >
             Focus OS
           </span>
-        </div>
+        </button>
+
+        <span
+          className="hidden sm:block h-4 w-px bg-[var(--border-hairline)] shrink-0"
+          aria-hidden="true"
+        />
+
+        <nav aria-label="Workspace sections" className="min-w-0 overflow-x-auto">
+          <SegmentedControl
+            options={NAV_OPTIONS}
+            value={activeView}
+            onChange={onViewChange}
+            ariaLabel="Workspace sections"
+            compact
+          />
+        </nav>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
@@ -142,7 +175,7 @@ export function Header(props: {
           <button
             type="button"
             onClick={onLoadExample}
-            className="btn-press h-7 px-2.5 rounded-[var(--radius-ctrl)] inline-flex items-center gap-1.5 border border-[var(--border-hover)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-surface)] text-[12px] font-medium text-[var(--text-primary)] whitespace-nowrap transition-[background-color,border-color,transform] duration-150 cursor-pointer"
+            className="emil-press h-7 px-3 rounded-full inline-flex items-center gap-1.5 border border-[var(--border-hover)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-surface)] text-[12px] font-medium text-[var(--text-primary)] whitespace-nowrap cursor-pointer"
           >
             <Sparkles size={13} strokeWidth={1.5} aria-hidden="true" />
             <span className="hidden sm:inline">Load example data</span>
@@ -161,7 +194,7 @@ export function Header(props: {
           onClick={handleToggleTheme}
           aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
           title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="btn-press w-8 h-8 rounded-[var(--radius-ctrl)] inline-flex items-center justify-center border border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
+          className="emil-press w-8 h-8 rounded-full inline-flex items-center justify-center border border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           <span ref={themeIconRef} className="inline-flex items-center justify-center">
             {isDark ? (

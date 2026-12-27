@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Check, Pencil, Plus, Target, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Check, Pencil, Plus, Target, Trash2 } from 'lucide-react';
 import { burstFromElement } from '../lib/burst';
 import { Flip, gsap, prefersReducedMotion, useGSAP } from '../lib/gsapSetup';
 import type { Priority, Task } from '../types';
@@ -72,6 +72,7 @@ const PRIORITY_META: Record<Priority, (typeof PRIORITY_GROUPS)[number]> = {
 export function TodoCard(props: {
   tasks: Task[];
   pinnedTaskId: string | null;
+  onOpen?: () => void;
   onAdd: (title: string, priority: Priority) => void;
   onToggle: (id: string) => void;
   onUpdateTitle: (id: string, title: string) => void;
@@ -83,6 +84,7 @@ export function TodoCard(props: {
   const {
     tasks,
     pinnedTaskId,
+    onOpen,
     onAdd,
     onToggle,
     onUpdateTitle,
@@ -309,9 +311,25 @@ export function TodoCard(props: {
       className="arch-card flex flex-col flex-1 min-h-0 h-full overflow-hidden"
     >
       <header className="px-4 py-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <h2 className="text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
-          Tasks
-        </h2>
+        {onOpen ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            className="group/open inline-flex items-center gap-1 text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] hover:text-[var(--accent)] transition-[color] duration-150 cursor-pointer"
+          >
+            <h2>Tasks</h2>
+            <ArrowUpRight
+              size={14}
+              strokeWidth={1.75}
+              className="text-[var(--text-muted)] group-hover/open:text-[var(--accent)] group-hover/open:translate-x-[1px] group-hover/open:-translate-y-[1px] transition-[color,transform] duration-150"
+              aria-hidden="true"
+            />
+          </button>
+        ) : (
+          <h2 className="text-[14px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+            Tasks
+          </h2>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <SegmentedControl

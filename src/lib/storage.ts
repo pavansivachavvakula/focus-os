@@ -112,7 +112,7 @@ function sanitizeTasks(raw: unknown, fallbackTime: number): Task[] {
     if (typeof item.priority !== 'string' || !VALID_PRIORITIES.has(item.priority as Priority)) {
       continue;
     }
-    tasks.push({
+    const task: Task = {
       id: item.id,
       title: item.title.trim(),
       priority: item.priority as Priority,
@@ -121,7 +121,14 @@ function sanitizeTasks(raw: unknown, fallbackTime: number): Task[] {
         typeof item.createdAt === 'number' && Number.isFinite(item.createdAt)
           ? item.createdAt
           : fallbackTime,
-    });
+    };
+    if (typeof item.dueDate === 'string' && parseLocalDate(item.dueDate)) {
+      task.dueDate = item.dueDate;
+    }
+    if (typeof item.notes === 'string' && item.notes.trim().length > 0) {
+      task.notes = item.notes.trim();
+    }
+    tasks.push(task);
   }
   return tasks;
 }

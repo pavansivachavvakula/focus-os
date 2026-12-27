@@ -32,7 +32,23 @@ export type FocusAction =
   | { type: 'SET_THEME'; theme: ThemeMode }
   | { type: 'TOGGLE_THEME' }
   | { type: 'LOAD_EXAMPLE_DATA'; now?: number }
-  | { type: 'ADD_TASK'; title: string; priority: Priority; id?: string; createdAt?: number }
+  | {
+      type: 'ADD_TASK';
+      title: string;
+      priority: Priority;
+      dueDate?: string;
+      notes?: string;
+      id?: string;
+      createdAt?: number;
+    }
+  | {
+      type: 'UPDATE_TASK';
+      id: string;
+      title: string;
+      priority: Priority;
+      dueDate?: string;
+      notes?: string;
+    }
   | { type: 'TOGGLE_TASK'; id: string }
   | { type: 'UPDATE_TASK_TITLE'; id: string; title: string }
   | { type: 'UPDATE_TASK_PRIORITY'; id: string; priority: Priority }
@@ -99,14 +115,41 @@ export function focusReducer(state: FocusOSState, action: FocusAction): FocusOSS
     case 'ADD_TASK': {
       const title = action.title.trim();
       if (!title) return state;
+      const dueDate = normalizeOptionalDate(action.dueDate);
+      const notes = normalizeOptionalText(action.notes);
       const task: Task = {
         id: action.id ?? createId(),
         title,
         priority: action.priority,
         completed: false,
         createdAt: action.createdAt ?? Date.now(),
+        ...(dueDate !== undefined ? { dueDate } : {}),
+        ...(notes !== undefined ? { notes } : {}),
       };
       return { ...state, tasks: [task, ...state.tasks] };
+    }
+
+    case 'UPDATE_TASK': {
+      const title = action.title.trim();
+      if (!title) return state;
+      const dueDate = normalizeOptionalDate(action.dueDate);
+      const notes = normalizeOptionalText(action.notes);
+      let found = false;
+      const tasks = state.tasks.map((task) => {
+        if (task.id !== action.id) return task;
+        found = true;
+        const next: Task = {
+          id: task.id,
+          title,
+          priority: action.priority,
+          completed: task.completed,
+          createdAt: task.createdAt,
+        };
+        if (dueDate !== undefined) next.dueDate = dueDate;
+        if (notes !== undefined) next.notes = notes;
+        return next;
+      });
+      return found ? { ...state, tasks } : state;
     }
 
     case 'TOGGLE_TASK': {
@@ -429,7 +472,15 @@ export function useFocusStore() {
   const loadExampleData = useCallback(() => dispatch({ type: 'LOAD_EXAMPLE_DATA' }), [dispatch]);
 
   const addTask = useCallback(
-    (title: string, priority: Priority) => dispatch({ type: 'ADD_TASK', title, priority }),
+    (title: string, priority: Priority, dueDate?: string, notes?: string) =>
+      dispatch({ type: 'ADD_TASK', title, priority, dueDate, notes }),
+    [dispatch],
+  );
+  const updateTask = useCallback(
+    (
+      id: string,
+      patch: { title: string; priority: Priority; dueDate?: string; notes?: string },
+    ) => dispatch({ type: 'UPDATE_TASK', id, ...patch }),
     [dispatch],
   );
   const toggleTask = useCallback((id: string) => dispatch({ type: 'TOGGLE_TASK', id }), [dispatch]);
@@ -510,6 +561,7 @@ export function useFocusStore() {
     toggleTheme,
     loadExampleData,
     addTask,
+    updateTask,
     toggleTask,
     updateTaskTitle,
     updateTaskPriority,

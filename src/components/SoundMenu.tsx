@@ -49,6 +49,7 @@ export function SoundMenu(): JSX.Element {
   const [activeId, setActiveId] = useState<SoundId | null>(null);
   const [volume, setVolume] = useState(55);
   const [muted, setMuted] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -126,9 +127,9 @@ export function SoundMenu(): JSX.Element {
         aria-label={activeSound ? `Sounds: playing ${activeSound.label}` : 'Sounds'}
         aria-expanded={open}
         aria-controls={popoverId}
-        className={`btn-press h-8 px-2.5 rounded-[var(--radius-ctrl)] inline-flex items-center gap-1.5 border text-[12px] font-medium whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 cursor-pointer ${
+        className={`emil-press h-8 px-3 rounded-full inline-flex items-center gap-1.5 border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
           activeSound
-            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
+            ? 'border-[var(--accent)]/70 bg-[var(--accent-soft)] text-[var(--text-primary)] shadow-[0_0_12px_rgba(59,130,246,0.28)]'
             : 'border-[var(--border-hairline)] hover:border-[var(--border-hover)] bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
@@ -154,7 +155,7 @@ export function SoundMenu(): JSX.Element {
           id={popoverId}
           role="dialog"
           aria-label="Focus sounds"
-          className="popover-surface absolute right-0 top-[calc(100%+8px)] z-50 w-72 rounded-[var(--radius-card)] border border-[var(--border-hairline)] p-3 flex flex-col gap-3"
+          className="emil-popover popover-surface absolute right-0 top-[calc(100%+8px)] z-50 w-72 rounded-[14px] border border-[var(--border-hairline)] p-3 flex flex-col gap-3"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
@@ -251,15 +252,41 @@ export function SoundMenu(): JSX.Element {
             <label htmlFor={volumeInputId} className="sr-only">
               Sound volume
             </label>
-            <input
-              id={volumeInputId}
-              type="range"
-              min={0}
-              max={100}
-              value={muted ? 0 : volume}
-              onChange={(e) => handleVolumeChange(Number(e.target.value))}
-              className="flex-1 min-w-0 accent-[var(--accent)] cursor-pointer"
-            />
+            <div
+              className="glass-slider-wrap relative flex-1 min-w-0 flex items-center h-6"
+              data-dragging={dragging ? 'true' : 'false'}
+            >
+              <div className="glass-slider-track w-full">
+                <div
+                  className="glass-slider-fill"
+                  style={{
+                    transform: `scaleX(${(muted ? 0 : volume) / 100})`,
+                    boxShadow:
+                      !muted && volume > 0
+                        ? '0 0 14px rgba(59, 130, 246, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45)'
+                        : 'none',
+                  }}
+                />
+              </div>
+              <span
+                aria-hidden="true"
+                className="glass-slider-thumb"
+                style={{ left: `${muted ? 0 : volume}%` }}
+              />
+              <input
+                id={volumeInputId}
+                type="range"
+                min={0}
+                max={100}
+                value={muted ? 0 : volume}
+                onChange={(e) => handleVolumeChange(Number(e.target.value))}
+                onPointerDown={() => setDragging(true)}
+                onPointerUp={() => setDragging(false)}
+                onPointerCancel={() => setDragging(false)}
+                onBlur={() => setDragging(false)}
+                className="glass-slider-input"
+              />
+            </div>
             <span className="w-9 text-right font-mono-tabular text-[11px] text-[var(--text-muted)]">
               {muted ? 0 : volume}%
             </span>

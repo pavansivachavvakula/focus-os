@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
-import { Archive, ArchiveRestore, Calendar, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUpRight, Calendar, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   formatExamCountdown,
   formatShortLocalDate,
@@ -185,12 +185,13 @@ function ExamForm({
 export function ExamsCard(props: {
   exams: Exam[];
   openComposerSignal?: number;
+  onOpen?: () => void;
   onAdd: (e: { subject: string; date: string; notes?: string }) => void;
   onUpdate: (id: string, e: { subject: string; date: string; notes?: string }) => void;
   onToggleArchive: (id: string) => void;
   onDelete: (id: string) => void;
 }): JSX.Element {
-  const { exams, openComposerSignal = 0, onAdd, onUpdate, onToggleArchive, onDelete } =
+  const { exams, openComposerSignal = 0, onOpen, onAdd, onUpdate, onToggleArchive, onDelete } =
     props;
   const [showArchived, setShowArchived] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -292,9 +293,25 @@ export function ExamsCard(props: {
     >
       <div className="px-4 py-3 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-            Exams
-          </h2>
+          {onOpen ? (
+            <button
+              type="button"
+              onClick={onOpen}
+              className="group/open inline-flex items-center gap-1 text-[13px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] hover:text-[var(--accent)] transition-[color] duration-150 cursor-pointer"
+            >
+              <h2>Exams</h2>
+              <ArrowUpRight
+                size={13.5}
+                strokeWidth={1.75}
+                className="text-[var(--text-muted)] group-hover/open:text-[var(--accent)] group-hover/open:translate-x-[1px] group-hover/open:-translate-y-[1px] transition-[color,transform] duration-150"
+                aria-hidden="true"
+              />
+            </button>
+          ) : (
+            <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+              Exams
+            </h2>
+          )}
           <span
             className="font-mono-tabular text-[11px] text-[var(--text-muted)] px-1.5 py-0.5 rounded-[var(--radius-ctrl)] bg-[var(--bg-elevated)] border border-[var(--border-hairline)]"
             aria-label={`${upcomingCount} upcoming exams`}

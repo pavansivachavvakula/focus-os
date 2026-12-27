@@ -53,8 +53,8 @@ export function SegmentedControl<T extends string>(props: {
     gsap.killTweensOf(pill);
     Flip.from(prevState, {
       targets: pill,
-      duration: 0.32,
-      ease: 'snapPop',
+      duration: 0.28,
+      ease: 'power3.out',
       scale: true,
       prune: true,
     });
@@ -67,7 +67,7 @@ export function SegmentedControl<T extends string>(props: {
       ref={containerRef}
       role="group"
       aria-label={ariaLabel}
-      className={`inline-flex items-center p-0.5 rounded-[var(--radius-ctrl)] border ${
+      className={`inline-flex items-center p-0.5 rounded-full border ${
         onBlue
           ? 'bg-white/12 border-white/25 w-full'
           : 'bg-[var(--segment-track)] border-[var(--border-hairline)]'
@@ -81,8 +81,8 @@ export function SegmentedControl<T extends string>(props: {
             type="button"
             aria-pressed={active}
             onClick={() => handleSelect(opt.value)}
-            className={`btn-press relative inline-flex items-center justify-center gap-1.5 rounded-[calc(var(--radius-ctrl)-2px)] font-medium whitespace-nowrap cursor-pointer transition-[color,transform] duration-150 ${
-              onBlue ? 'flex-1 h-8 px-2.5 text-[12px]' : compact ? 'h-7 px-2.5 text-[12px]' : 'px-2.5 py-1 text-[12px]'
+            className={`emil-press relative inline-flex items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap cursor-pointer ${
+              onBlue ? 'flex-1 h-8 px-2.5 text-[12px]' : compact ? 'h-7 px-3 text-[12px]' : 'px-3 py-1 text-[12px]'
             } ${
               onBlue
                 ? active
@@ -97,10 +97,10 @@ export function SegmentedControl<T extends string>(props: {
               <span
                 data-segment-pill=""
                 aria-hidden="true"
-                className={`pointer-events-none absolute inset-0 rounded-[calc(var(--radius-ctrl)-2px)] ${
+                className={`pointer-events-none absolute inset-0 rounded-full ${
                   onBlue
-                    ? 'bg-white'
-                    : 'segment-active-pill border'
+                    ? 'bg-white shadow-[0_2px_10px_rgba(255,255,255,0.3)]'
+                    : 'segment-active-pill border shadow-[0_1px_4px_rgba(0,0,0,0.2)]'
                 }`}
               />
             )}

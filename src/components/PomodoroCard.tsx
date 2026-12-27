@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type JSX } from 'react';
 import {
   Check,
+  Maximize2,
   Pause,
   Play,
   RotateCcw,
@@ -45,6 +46,7 @@ export function PomodoroCard(props: {
   config: PomodoroConfig;
   session: PomodoroSessionState;
   pinnedTask: Task | null;
+  onOpen?: () => void;
   onStart: () => void;
   onPause: () => void;
   onReset: () => void;
@@ -60,6 +62,7 @@ export function PomodoroCard(props: {
     config,
     session,
     pinnedTask,
+    onOpen,
     onStart,
     onPause,
     onReset,
@@ -524,7 +527,18 @@ export function PomodoroCard(props: {
             />
           </div>
 
-          <div ref={settingsContainerRef} className="relative shrink-0">
+          <div ref={settingsContainerRef} className="relative flex items-center gap-1.5 shrink-0">
+            {onOpen && (
+              <button
+                type="button"
+                onClick={onOpen}
+                aria-label="Open full timer view"
+                title="Open Timer view"
+                className="emil-press w-9 h-9 rounded-full inline-flex items-center justify-center border border-white/25 bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              >
+                <Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
             <button
               ref={settingsTriggerRef}
               type="button"
@@ -532,7 +546,7 @@ export function PomodoroCard(props: {
               aria-label="Timer settings"
               aria-expanded={settingsOpen}
               aria-controls={popoverId}
-              className="btn-press w-9 h-9 rounded-[4px] inline-flex items-center justify-center border border-white/25 bg-white/10 hover:bg-white/20 text-white transition-[background-color,transform] duration-150 cursor-pointer"
+              className="emil-press w-9 h-9 rounded-full inline-flex items-center justify-center border border-white/25 bg-white/10 hover:bg-white/20 text-white cursor-pointer"
             >
               <SlidersHorizontal size={15} strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -546,6 +560,16 @@ export function PomodoroCard(props: {
             className="relative flex items-center justify-center"
             style={{ width: ringSize, height: ringSize }}
           >
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute -inset-7 rounded-full blur-2xl transition-opacity duration-500 ${
+                isRunning ? 'focus-halo opacity-80' : 'opacity-30'
+              }`}
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(147, 197, 253, 0.45) 0%, rgba(59, 130, 246, 0.16) 50%, transparent 72%)',
+              }}
+            />
             <svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`} aria-hidden="true">
               <circle
                 cx={ringCenter}
@@ -563,11 +587,16 @@ export function PomodoroCard(props: {
                 stroke="#FFFFFF"
                 strokeOpacity={remainingFraction > 0 ? 1 : 0}
                 strokeWidth={ringStroke}
-                strokeLinecap="square"
+                strokeLinecap="round"
                 strokeDasharray={ringCircumference}
                 strokeDashoffset={dashOffset}
                 transform={`rotate(-90 ${ringCenter} ${ringCenter})`}
-                className="transition-[stroke-opacity] duration-150"
+                className="transition-[stroke-opacity,filter] duration-200"
+                style={{
+                  filter: isRunning
+                    ? 'drop-shadow(0 0 10px rgba(255,255,255,0.65))'
+                    : 'drop-shadow(0 0 4px rgba(255,255,255,0.2))',
+                }}
               />
             </svg>
 
@@ -597,8 +626,10 @@ export function PomodoroCard(props: {
                   <span
                     key={idx}
                     aria-hidden="true"
-                    className={`w-2 h-2 rounded-[2px] border border-white/60 ${
-                      idx < filledDots ? 'bg-white' : 'bg-transparent'
+                    className={`w-2 h-2 rounded-full border border-white/60 transition-[background-color,box-shadow] duration-200 ${
+                      idx < filledDots
+                        ? 'bg-white shadow-[0_0_8px_rgba(255,255,255,0.65)]'
+                        : 'bg-transparent'
                     }`}
                   />
                 ))}
@@ -610,7 +641,7 @@ export function PomodoroCard(props: {
             <button
               type="button"
               onClick={handlePrimaryAction}
-              className="btn-press h-10 min-w-[104px] px-5 rounded-[4px] bg-white hover:bg-white/90 text-[#1D4ED8] text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-[background-color,transform] duration-150 cursor-pointer"
+              className="emil-press h-10 min-w-[112px] px-5 rounded-full bg-white hover:bg-white/95 text-[#1D4ED8] text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(255,255,255,0.26)] cursor-pointer"
             >
               {isRunning ? (
                 <>
@@ -630,7 +661,7 @@ export function PomodoroCard(props: {
               onClick={onReset}
               aria-label="Reset timer"
               title="Reset timer"
-              className="btn-press w-10 h-10 rounded-[4px] border border-white/35 bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center transition-[background-color,transform] duration-150 cursor-pointer"
+              className="emil-press w-10 h-10 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center cursor-pointer"
             >
               <RotateCcw size={15} strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -640,14 +671,14 @@ export function PomodoroCard(props: {
               onClick={onSkip}
               aria-label="Skip phase"
               title="Skip phase"
-              className="btn-press w-10 h-10 rounded-[4px] border border-white/35 bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center transition-[background-color,transform] duration-150 cursor-pointer"
+              className="emil-press w-10 h-10 rounded-full border border-white/35 bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center cursor-pointer"
             >
               <SkipForward size={15} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="rounded-[4px] border border-white/25 bg-white/10 p-3.5 flex flex-col gap-2.5">
+        <div className="rounded-[12px] border border-white/25 bg-white/10 p-3.5 flex flex-col gap-2.5 backdrop-blur-sm">
           {pinnedTask ? (
             <>
               <div className="flex items-start justify-between gap-2">
@@ -677,7 +708,7 @@ export function PomodoroCard(props: {
                 ref={markDoneBtnRef}
                 type="button"
                 onClick={handleMarkDone}
-                className="btn-press w-full h-8 rounded-[4px] bg-white hover:bg-white/90 text-[#1D4ED8] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 transition-[background-color,transform] duration-150 cursor-pointer"
+                className="emil-press w-full h-8 rounded-full bg-white hover:bg-white/95 text-[#1D4ED8] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Check size={13} strokeWidth={2.2} aria-hidden="true" />
                 <span>Mark Done</span>

@@ -2,11 +2,13 @@ import {
   type FormEvent,
   type JSX,
   type KeyboardEvent,
+  useEffect,
   useId,
   useRef,
   useState,
 } from 'react';
 import {
+  ArrowUpRight,
   Calendar,
   CheckCircle2,
   Clock,
@@ -18,35 +20,108 @@ import {
 } from 'lucide-react';
 import { burstFromElement } from '../lib/burst';
 import { formatShortLocalDate, getLocalDateKey, parseLocalDate } from '../lib/date';
-import { gsap, prefersReducedMotion, useGSAP } from '../lib/gsapSetup';
+import { gsap, prefersReducedMotion } from '../lib/gsapSetup';
 import type { Goal, GoalStatus } from '../types';
-import { SegmentedControl } from './SegmentedControl';
 
 const PROGRESS_MILESTONES = [0, 25, 50, 100] as const;
 type Milestone = (typeof PROGRESS_MILESTONES)[number];
 
-function nearestMilestone(progress: number): Milestone {
-  let best: Milestone = 0;
+const MILESTONE_THEME: Record<Milestone, { color: string; glow: string }> = {
+  0: { color: '#3B82F6', glow: 'rgba(59, 130, 246, 0.55)' },
+  25: { color: '#06B6D4', glow: 'rgba(6, 182, 212, 0.65)' },
+  50: { color: '#F59E0B', glow: 'rgba(245, 158, 11, 0.68)' },
+  100: { color: '#10B981', glow: 'rgba(16, 185, 129, 0.72)' },
+};
+
+const STATUS_TABS: ReadonlyArray<{ value: GoalStatus; label: string }> = [
+  { value: 'active', label: 'Working On' },
+  { value: 'up_next', label: 'Up Next' },
+  { value: 'completed', label: 'Completed' },
+];
+
+const HOLD_DELETE_MS = 650;
+
+function nearestMilestoneIndex(progress: number): number {
+  let bestIdx = 0;
   let bestDiff = Math.abs(progress);
-  for (const m of PROGRESS_MILESTONES) {
+  for (let i = 0; i < PROGRESS_MILESTONES.length; i++) {
+    const m = PROGRESS_MILESTONES[i]!;
     const diff = Math.abs(progress - m);
     if (diff <= bestDiff) {
-      best = m;
+      bestIdx = i;
       bestDiff = diff;
     }
   }
-  return best;
+  return bestIdx;
+}
+
+function HoldToDeleteButton(props: {
+  label: string;
+  onDelete: () => void;
+}): JSX.Element {
+  const { label, onDelete } = props;
+  const [holding, setHolding] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  const cancelHold = (): void => {
+    setHolding(false);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  useEffect(() => cancelHold, []);
+
+  const startHold = (): void => {
+    cancelHold();
+    setHolding(true);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      setHolding(false);
+      onDelete();
+    }, HOLD_DELETE_MS);
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>): void => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onDelete();
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      data-holding={holding ? 'true' : 'false'}
+      onPointerDown={startHold}
+      onPointerUp={cancelHold}
+      onPointerLeave={cancelHold}
+      onPointerCancel={cancelHold}
+      onKeyDown={handleKeyDown}
+      aria-label={`Hold to delete "${label}"`}
+      title="Hold to delete"
+      className="emil-press emil-hold-btn relative overflow-hidden h-6 w-6 rounded-[var(--radius-ctrl)] border border-transparent hover:border-[var(--rose)]/35 text-[var(--text-muted)] hover:text-[var(--rose)] inline-flex items-center justify-center cursor-pointer select-none touch-none"
+    >
+      <span
+        aria-hidden="true"
+        className="emil-hold-fill pointer-events-none absolute inset-0 bg-[var(--rose)]/25"
+      />
+      <Trash2 size={12.5} strokeWidth={1.6} className="relative z-10" aria-hidden="true" />
+    </button>
+  );
 }
 
 export function GoalsCard(props: {
   goals: Goal[];
+  onOpen?: () => void;
   onAdd: (g: { title: string; description?: string; status: GoalStatus; targetDate?: string }) => void;
   onUpdate: (id: string, g: { title: string; description?: string; targetDate?: string }) => void;
   onSetProgress: (id: string, progress: number) => void;
   onSetStatus: (id: string, status: GoalStatus) => void;
   onDelete: (id: string) => void;
 }): JSX.Element {
-  const { goals, onAdd, onUpdate, onSetProgress, onSetStatus, onDelete } = props;
+  const { goals, onOpen, onAdd, onUpdate, onSetProgress, onSetStatus, onDelete } = props;
   const formId = useId();
   const [activeTab, setActiveTab] = useState<GoalStatus>('active');
   const [isAdding, setIsAdding] = useState(false);
@@ -63,8 +138,6 @@ export function GoalsCard(props: {
   const [editTargetDate, setEditTargetDate] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
 
-  const addFormRef = useRef<HTMLFormElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
   const barTrackRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const barFillRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const barSheenRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
@@ -75,44 +148,11 @@ export function GoalsCard(props: {
     completed: goals.filter((g) => g.status === 'completed').length,
   };
 
-  const tabOptions = [
-    { value: 'active' as const, label: 'Working On', count: counts.active },
-    { value: 'up_next' as const, label: 'Up Next', count: counts.up_next },
-    { value: 'completed' as const, label: 'Completed', count: counts.completed },
-  ];
+  const activeTabIndex = STATUS_TABS.findIndex((t) => t.value === activeTab);
+  const tabClipLeft = (Math.max(0, activeTabIndex) / STATUS_TABS.length) * 100;
+  const tabClipRight = 100 - ((Math.max(0, activeTabIndex) + 1) / STATUS_TABS.length) * 100;
 
   const visibleGoals = goals.filter((g) => g.status === activeTab);
-  const listSignature = visibleGoals.map((g) => g.id).join('|');
-
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.from('[data-goal-row]', {
-          y: 8,
-          autoAlpha: 0,
-          duration: 0.3,
-          stagger: 0.04,
-          ease: 'focusEase',
-          clearProps: 'transform,opacity,visibility',
-        });
-      });
-      return () => mm.revert();
-    },
-    { dependencies: [activeTab, listSignature], scope: listRef }
-  );
-
-  useGSAP(
-    () => {
-      if (!isAdding || !addFormRef.current || prefersReducedMotion()) return;
-      gsap.fromTo(
-        addFormRef.current,
-        { y: -8, autoAlpha: 0 },
-        { y: 0, autoAlpha: 1, duration: 0.24, ease: 'focusEase', clearProps: 'transform,opacity,visibility' }
-      );
-    },
-    { dependencies: [isAdding] }
-  );
 
   function openAddComposer(statusOverride?: 'active' | 'up_next'): void {
     const defaultStatus: 'active' | 'up_next' =
@@ -200,18 +240,24 @@ export function GoalsCard(props: {
 
   function handleProgressChange(goal: Goal, nextVal: Milestone, triggerEl?: HTMLElement): void {
     const prev = Math.min(100, Math.max(0, goal.progress));
+    const theme = MILESTONE_THEME[nextVal];
     onSetProgress(goal.id, nextVal);
+
     if (prefersReducedMotion()) return;
 
     const fillEl = barFillRefs.current.get(goal.id);
     if (fillEl) {
       gsap.fromTo(
         fillEl,
-        { width: `${prev}%` },
         {
-          width: `${nextVal}%`,
-          duration: 0.45,
-          ease: nextVal > prev ? 'back.out(1.35)' : 'power3.out',
+          scaleX: prev / 100,
+          boxShadow: `0 0 18px 2px ${theme.glow}`,
+        },
+        {
+          scaleX: nextVal / 100,
+          boxShadow: nextVal > 0 ? `0 0 10px 0px ${theme.glow}` : '0 0 0px 0px transparent',
+          duration: 0.48,
+          ease: nextVal > prev ? 'back.out(1.25)' : 'power3.out',
           overwrite: 'auto',
         }
       );
@@ -221,8 +267,17 @@ export function GoalsCard(props: {
     if (trackEl) {
       gsap.fromTo(
         trackEl,
-        { scaleY: 1.55 },
-        { scaleY: 1, duration: 0.32, ease: 'power2.out', overwrite: 'auto' }
+        {
+          scaleY: 1.5,
+          boxShadow: nextVal > 0 ? `0 0 16px 1px ${theme.glow}` : '0 0 0px 0px transparent',
+        },
+        {
+          scaleY: 1,
+          boxShadow: nextVal > 0 ? `0 0 8px 0px ${theme.glow}` : '0 0 0px 0px transparent',
+          duration: 0.44,
+          ease: 'power2.out',
+          overwrite: 'auto',
+        }
       );
     }
 
@@ -231,35 +286,28 @@ export function GoalsCard(props: {
       if (sheenEl) {
         gsap.fromTo(
           sheenEl,
-          { xPercent: -120, opacity: 0.85 },
-          { xPercent: 240, opacity: 0, duration: 0.55, ease: 'power2.out', overwrite: 'auto' }
+          { xPercent: -130, opacity: 0.95 },
+          { xPercent: 250, opacity: 0, duration: 0.62, ease: 'power2.out', overwrite: 'auto' }
         );
       }
     }
 
-    if (triggerEl) {
-      gsap.fromTo(
-        triggerEl,
-        { scale: 0.88 },
-        { scale: 1, duration: 0.26, ease: 'back.out(2.2)', overwrite: 'auto' }
-      );
-      if (nextVal === 100 && goal.progress < 100) {
-        burstFromElement(triggerEl, {
-          count: 16,
-          colors: ['#1D4ED8', '#34D399', '#60A5FA'],
-          velocityMin: 95,
-          velocityMax: 230,
-        });
-      }
+    if (nextVal === 100 && goal.progress < 100 && triggerEl) {
+      burstFromElement(triggerEl, {
+        count: 14,
+        colors: [theme.color, '#34D399', '#60A5FA'],
+        velocityMin: 90,
+        velocityMax: 220,
+      });
     }
   }
 
   function handleCompleteGoal(goalId: string, btnEl: HTMLButtonElement): void {
     burstFromElement(btnEl, {
-      count: 16,
+      count: 14,
       colors: ['#1D4ED8', '#34D399', '#60A5FA'],
-      velocityMin: 100,
-      velocityMax: 240,
+      velocityMin: 95,
+      velocityMax: 230,
     });
     onSetStatus(goalId, 'completed');
   }
@@ -270,23 +318,75 @@ export function GoalsCard(props: {
       className="arch-card flex flex-col flex-1 min-h-0 h-full overflow-hidden"
     >
       <header className="px-4 py-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-          Goals
-        </h2>
+        {onOpen ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            className="emil-press group/open inline-flex items-center gap-1 text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] hover:text-[var(--accent)] cursor-pointer"
+          >
+            <h2>Goals</h2>
+            <ArrowUpRight
+              size={14}
+              strokeWidth={1.75}
+              className="text-[var(--text-muted)] group-hover/open:text-[var(--accent)] group-hover/open:translate-x-[1px] group-hover/open:-translate-y-[1px] transition-[color,transform] duration-150"
+              aria-hidden="true"
+            />
+          </button>
+        ) : (
+          <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+            Goals
+          </h2>
+        )}
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <SegmentedControl
-            options={tabOptions}
-            value={activeTab}
-            onChange={setActiveTab}
-            ariaLabel="Goal status"
-          />
+          {/* Clipped tab switcher */}
+          <div
+            role="group"
+            aria-label="Goal status"
+            className="relative inline-grid grid-cols-3 p-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--segment-track)] select-none"
+          >
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                aria-pressed={activeTab === tab.value}
+                onClick={() => setActiveTab(tab.value)}
+                className="emil-press h-6 px-2.5 rounded-full text-[11.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+              >
+                <span>{tab.label}</span>
+                <span className="font-mono-tabular text-[10.5px] text-[var(--text-muted)]">
+                  {counts[tab.value]}
+                </span>
+              </button>
+            ))}
+
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-[2px] grid grid-cols-3 rounded-full segment-active-pill border shadow-[0_1px_4px_rgba(0,0,0,0.2)]"
+              style={{
+                clipPath: `inset(0 ${tabClipRight}% 0 ${tabClipLeft}% round 999px)`,
+                transition: 'clip-path 220ms cubic-bezier(0.23, 1, 0.32, 1)',
+              }}
+            >
+              {STATUS_TABS.map((tab) => (
+                <div
+                  key={tab.value}
+                  className="h-6 px-2.5 rounded-full text-[11.5px] font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap"
+                >
+                  <span>{tab.label}</span>
+                  <span className="font-mono-tabular text-[10.5px] text-[var(--text-secondary)]">
+                    {counts[tab.value]}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
 
           <button
             type="button"
             aria-expanded={isAdding}
             onClick={() => (isAdding ? closeAddComposer() : openAddComposer())}
-            className="btn-press h-7 px-2 rounded-[var(--radius-ctrl)] text-[12px] font-medium inline-flex items-center gap-1 border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--border-hover)] cursor-pointer"
+            className="emil-press h-7 px-3 rounded-full text-[12px] font-medium inline-flex items-center gap-1 border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--border-hover)] cursor-pointer"
           >
             <Plus size={13} strokeWidth={1.75} />
             <span>Add</span>
@@ -296,10 +396,9 @@ export function GoalsCard(props: {
 
       {isAdding && (
         <form
-          ref={addFormRef}
           onSubmit={handleAddSubmit}
           onKeyDown={(e) => handleComposerKeyDown(e, closeAddComposer)}
-          className="px-3.5 py-2.5 border-b border-[var(--border-hairline)] bg-[var(--segment-track)] space-y-2 shrink-0"
+          className="emil-enter px-3.5 py-2.5 border-b border-[var(--border-hairline)] bg-[var(--segment-track)] space-y-2 shrink-0"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="sm:col-span-2">
@@ -316,7 +415,7 @@ export function GoalsCard(props: {
                   if (addError) setAddError(null);
                 }}
                 placeholder="Goal title"
-                className="w-full h-8 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+                className="w-full h-8 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] transition-[border-color] duration-150"
               />
             </div>
 
@@ -330,7 +429,7 @@ export function GoalsCard(props: {
                 value={addDescription}
                 onChange={(e) => setAddDescription(e.target.value)}
                 placeholder="Description (optional)"
-                className="w-full h-8 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+                className="w-full h-8 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] transition-[border-color] duration-150"
               />
             </div>
 
@@ -346,7 +445,7 @@ export function GoalsCard(props: {
                   setAddTargetDate(e.target.value);
                   if (addError) setAddError(null);
                 }}
-                className="w-full h-8 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[12px] font-mono-tabular text-[var(--text-primary)] focus:border-[var(--accent)]"
+                className="w-full h-8 px-2.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[12px] font-mono-tabular text-[var(--text-primary)] focus:border-[var(--accent)] transition-[border-color] duration-150"
               />
             </div>
           </div>
@@ -362,7 +461,7 @@ export function GoalsCard(props: {
                 role="radio"
                 aria-checked={addStatus === 'active'}
                 onClick={() => setAddStatus('active')}
-                className={`btn-press px-2 py-0.5 rounded-[calc(var(--radius-ctrl)-2px)] text-[11px] font-medium cursor-pointer ${
+                className={`emil-press px-2 py-0.5 rounded-[calc(var(--radius-ctrl)-2px)] text-[11px] font-medium cursor-pointer ${
                   addStatus === 'active'
                     ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                     : 'text-[var(--text-secondary)]'
@@ -375,7 +474,7 @@ export function GoalsCard(props: {
                 role="radio"
                 aria-checked={addStatus === 'up_next'}
                 onClick={() => setAddStatus('up_next')}
-                className={`btn-press px-2 py-0.5 rounded-[calc(var(--radius-ctrl)-2px)] text-[11px] font-medium cursor-pointer ${
+                className={`emil-press px-2 py-0.5 rounded-[calc(var(--radius-ctrl)-2px)] text-[11px] font-medium cursor-pointer ${
                   addStatus === 'up_next'
                     ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                     : 'text-[var(--text-secondary)]'
@@ -389,13 +488,13 @@ export function GoalsCard(props: {
               <button
                 type="button"
                 onClick={closeAddComposer}
-                className="btn-press px-2.5 py-1 rounded-[var(--radius-ctrl)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="emil-press px-2.5 py-1 rounded-[var(--radius-ctrl)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="btn-press px-3 py-1 rounded-[var(--radius-ctrl)] text-[12px] font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] cursor-pointer"
+                className="emil-press px-3 py-1 rounded-[var(--radius-ctrl)] text-[12px] font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] cursor-pointer"
               >
                 Save
               </button>
@@ -415,13 +514,13 @@ export function GoalsCard(props: {
           <div className="h-full min-h-[120px] px-4 py-6 flex flex-col items-center justify-center text-center gap-2">
             {activeTab === 'active' && (
               <>
-                <p className="text-[13px] font-semibold text-[var(--text-primary)]">
+                <p className="text-[13px] font-medium text-[var(--text-secondary)]">
                   No active goals
                 </p>
                 <button
                   type="button"
                   onClick={() => openAddComposer('active')}
-                  className="btn-press px-2.5 py-1 rounded-[var(--radius-ctrl)] text-[12px] font-medium border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--border-hover)] inline-flex items-center gap-1 cursor-pointer"
+                  className="emil-press px-2.5 py-1 rounded-[var(--radius-ctrl)] text-[12px] font-medium border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--border-hover)] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Plus size={13} strokeWidth={1.75} />
                   <span>Add goal</span>
@@ -430,13 +529,13 @@ export function GoalsCard(props: {
             )}
             {activeTab === 'up_next' && (
               <>
-                <p className="text-[13px] font-semibold text-[var(--text-primary)]">
+                <p className="text-[13px] font-medium text-[var(--text-secondary)]">
                   Nothing queued up next
                 </p>
                 <button
                   type="button"
                   onClick={() => openAddComposer('up_next')}
-                  className="btn-press px-2.5 py-1 rounded-[var(--radius-ctrl)] text-[12px] font-medium border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--border-hover)] inline-flex items-center gap-1 cursor-pointer"
+                  className="emil-press px-2.5 py-1 rounded-[var(--radius-ctrl)] text-[12px] font-medium border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--border-hover)] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Plus size={13} strokeWidth={1.75} />
                   <span>Queue goal</span>
@@ -450,14 +549,11 @@ export function GoalsCard(props: {
             )}
           </div>
         ) : (
-          <ul ref={listRef} className="flex flex-col gap-2">
+          <ul className="flex flex-col divide-y divide-[var(--border-hairline)] rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] overflow-hidden">
             {visibleGoals.map((goal) => {
               if (editingId === goal.id) {
                 return (
-                  <li
-                    key={goal.id}
-                    className="rounded-[var(--radius-ctrl)] border border-[var(--border-hover)] bg-[var(--segment-track)] p-2.5"
-                  >
+                  <li key={goal.id} className="bg-[var(--segment-track)]/75 p-3">
                     <form
                       onSubmit={(e) => handleEditSubmit(e, goal.id)}
                       onKeyDown={(e) => handleComposerKeyDown(e, cancelEdit)}
@@ -514,13 +610,13 @@ export function GoalsCard(props: {
                         <button
                           type="button"
                           onClick={cancelEdit}
-                          className="btn-press px-2.5 py-1 rounded-[var(--radius-ctrl)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                          className="emil-press px-2.5 py-1 rounded-[var(--radius-ctrl)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
-                          className="btn-press px-3 py-1 rounded-[var(--radius-ctrl)] text-[12px] font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] cursor-pointer"
+                          className="emil-press px-3 py-1 rounded-[var(--radius-ctrl)] text-[12px] font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] cursor-pointer"
                         >
                           Save
                         </button>
@@ -536,11 +632,17 @@ export function GoalsCard(props: {
               }
 
               if (goal.status === 'active') {
+                const clamped = Math.min(100, Math.max(0, goal.progress));
+                const activeIdx = nearestMilestoneIndex(clamped);
+                const activeMilestone = PROGRESS_MILESTONES[activeIdx]!;
+                const theme = MILESTONE_THEME[activeMilestone];
+                const mLeft = (activeIdx / PROGRESS_MILESTONES.length) * 100;
+                const mRight = 100 - ((activeIdx + 1) / PROGRESS_MILESTONES.length) * 100;
+
                 return (
                   <li
                     key={goal.id}
-                    data-goal-row=""
-                    className="group rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/45 p-3 space-y-2 hover:bg-[var(--bg-elevated)]/65 transition-[background-color] duration-150"
+                    className="emil-row px-3.5 py-3 space-y-2.5 hover:bg-[var(--bg-elevated)]/40 transition-[background-color] duration-150"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
@@ -549,14 +651,14 @@ export function GoalsCard(props: {
                             {goal.title}
                           </span>
                           {goal.targetDate && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--slate-soft)] text-[10.5px] font-mono-tabular text-[var(--text-secondary)] shrink-0">
-                              <Calendar size={10} strokeWidth={1.5} />
+                            <span className="inline-flex items-center gap-1 font-mono-tabular text-[11px] text-[var(--text-muted)] shrink-0">
+                              <Calendar size={10} strokeWidth={1.6} aria-hidden="true" />
                               {formatShortLocalDate(goal.targetDate)}
                             </span>
                           )}
                         </div>
                         {goal.description && (
-                          <p className="text-[11.5px] text-[var(--text-secondary)] truncate mt-0.5">
+                          <p className="text-[11.5px] text-[var(--text-muted)] truncate mt-0.5">
                             {goal.description}
                           </p>
                         )}
@@ -568,62 +670,60 @@ export function GoalsCard(props: {
                           aria-label={`Complete "${goal.title}"`}
                           title="Mark complete"
                           onClick={(e) => handleCompleteGoal(goal.id, e.currentTarget)}
-                          className="btn-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--emerald)] hover:bg-[var(--emerald-soft)] inline-flex items-center justify-center cursor-pointer"
+                          className="emil-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--emerald)] hover:bg-[var(--emerald-soft)] inline-flex items-center justify-center cursor-pointer"
                         >
-                          <CheckCircle2 size={14} strokeWidth={1.5} />
+                          <CheckCircle2 size={14} strokeWidth={1.6} />
                         </button>
                         <button
                           type="button"
                           aria-label={`Move "${goal.title}" to Up Next`}
                           title="Move to Up Next"
                           onClick={() => onSetStatus(goal.id, 'up_next')}
-                          className="btn-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
+                          className="emil-press emil-row-actions h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
                         >
-                          <Clock size={13} strokeWidth={1.5} />
+                          <Clock size={13} strokeWidth={1.55} />
                         </button>
-                        <div className="row-actions flex items-center gap-0.5">
+                        <div className="emil-row-actions flex items-center gap-0.5">
                           <button
                             type="button"
                             aria-label={`Edit "${goal.title}"`}
                             title="Edit goal"
                             onClick={() => beginEdit(goal)}
-                            className="btn-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
+                            className="emil-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
                           >
-                            <Pencil size={12.5} strokeWidth={1.5} />
+                            <Pencil size={12.5} strokeWidth={1.55} />
                           </button>
-                          <button
-                            type="button"
-                            aria-label={`Delete "${goal.title}"`}
-                            title="Delete goal"
-                            onClick={() => onDelete(goal.id)}
-                            className="btn-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--rose)] hover:bg-[var(--rose-soft)] inline-flex items-center justify-center cursor-pointer"
-                          >
-                            <Trash2 size={13} strokeWidth={1.5} />
-                          </button>
+                          <HoldToDeleteButton
+                            label={goal.title}
+                            onDelete={() => onDelete(goal.id)}
+                          />
                         </div>
                       </div>
                     </div>
 
-                    {/* Progress track + discrete 0/25/50/100 milestones */}
-                    <div className="flex flex-col gap-2 pt-0.5">
+                    {/* GSAP glowing scaleX progress bar + rounded clip-path milestone selector */}
+                    <div className="flex flex-col gap-2.5 pt-0.5">
                       <div
                         ref={(el) => {
                           if (el) barTrackRefs.current.set(goal.id, el);
                           else barTrackRefs.current.delete(goal.id);
                         }}
                         aria-hidden="true"
-                        className="relative h-1.5 w-full rounded-[var(--radius-ctrl)] bg-[var(--border-hairline)] overflow-hidden"
+                        className="relative h-1.5 w-full rounded-full bg-[var(--border-hairline)] overflow-hidden"
+                        style={{
+                          boxShadow: clamped > 0 ? `0 0 8px 0px ${theme.glow}` : 'none',
+                        }}
                       >
                         <div
                           ref={(el) => {
                             if (el) barFillRefs.current.set(goal.id, el);
                             else barFillRefs.current.delete(goal.id);
                           }}
-                          className="relative h-full rounded-[var(--radius-ctrl)] overflow-hidden transition-[background-color] duration-300"
+                          className="relative h-full w-full origin-left rounded-full overflow-hidden"
                           style={{
-                            width: `${Math.min(100, Math.max(0, goal.progress))}%`,
-                            backgroundColor:
-                              goal.progress >= 100 ? 'var(--emerald)' : 'var(--accent)',
+                            transform: `scaleX(${clamped / 100})`,
+                            backgroundColor: theme.color,
+                            transition: 'background-color 220ms ease',
                           }}
                         >
                           <span
@@ -632,7 +732,7 @@ export function GoalsCard(props: {
                               else barSheenRefs.current.delete(goal.id);
                             }}
                             aria-hidden="true"
-                            className="pointer-events-none absolute inset-y-0 left-0 w-1/2 opacity-0 bg-gradient-to-r from-transparent via-white/75 to-transparent"
+                            className="pointer-events-none absolute inset-y-0 left-0 w-1/2 opacity-0 bg-gradient-to-r from-transparent via-white/85 to-transparent"
                           />
                         </div>
                       </div>
@@ -640,30 +740,41 @@ export function GoalsCard(props: {
                       <div
                         role="radiogroup"
                         aria-label={`Progress for ${goal.title}`}
-                        className="grid grid-cols-4 gap-1"
+                        className="relative grid grid-cols-4 p-1 rounded-full border border-[var(--border-hairline)]/90 bg-[var(--segment-track)] select-none"
                       >
-                        {PROGRESS_MILESTONES.map((step) => {
-                          const active = nearestMilestone(goal.progress) === step;
-                          const isDone = step === 100;
-                          return (
-                            <button
+                        {PROGRESS_MILESTONES.map((step, i) => (
+                          <button
+                            key={step}
+                            type="button"
+                            role="radio"
+                            aria-checked={activeIdx === i}
+                            onClick={(e) => handleProgressChange(goal, step, e.currentTarget)}
+                            className="emil-press h-7 rounded-full font-mono-tabular text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                          >
+                            {step}%
+                          </button>
+                        ))}
+
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-1 grid grid-cols-4 rounded-full"
+                          style={{
+                            backgroundColor: theme.color,
+                            boxShadow: `0 0 12px 0px ${theme.glow}`,
+                            clipPath: `inset(0 ${mRight}% 0 ${mLeft}% round 999px)`,
+                            transition:
+                              'clip-path 240ms cubic-bezier(0.23, 1, 0.32, 1), background-color 220ms ease, box-shadow 220ms ease',
+                          }}
+                        >
+                          {PROGRESS_MILESTONES.map((step) => (
+                            <div
                               key={step}
-                              type="button"
-                              role="radio"
-                              aria-checked={active}
-                              onClick={(e) => handleProgressChange(goal, step, e.currentTarget)}
-                              className={`btn-press h-7 rounded-[var(--radius-ctrl)] border font-mono-tabular text-[11px] font-semibold cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ${
-                                active
-                                  ? isDone
-                                    ? 'bg-[var(--emerald)] border-[var(--emerald)] text-white'
-                                    : 'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-ink)]'
-                                  : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]'
-                              }`}
+                              className="h-7 rounded-full font-mono-tabular text-[11px] font-semibold text-white inline-flex items-center justify-center"
                             >
                               {step}%
-                            </button>
-                          );
-                        })}
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </li>
@@ -674,22 +785,21 @@ export function GoalsCard(props: {
                 return (
                   <li
                     key={goal.id}
-                    data-goal-row=""
-                    className="group rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/45 px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-[var(--bg-elevated)]/65 transition-[background-color] duration-150"
+                    className="emil-row px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-[var(--bg-elevated)]/40 transition-[background-color] duration-150"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <span className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+                        <span className="text-[13px] font-medium text-[var(--text-primary)] truncate">
                           {goal.title}
                         </span>
                         {goal.targetDate && (
-                          <span className="font-mono-tabular text-[10.5px] text-[var(--text-muted)] shrink-0">
+                          <span className="font-mono-tabular text-[11px] text-[var(--text-muted)] shrink-0">
                             {formatShortLocalDate(goal.targetDate)}
                           </span>
                         )}
                       </div>
                       {goal.description && (
-                        <p className="text-[11.5px] text-[var(--text-secondary)] truncate mt-0.5">
+                        <p className="text-[11.5px] text-[var(--text-muted)] truncate mt-0.5">
                           {goal.description}
                         </p>
                       )}
@@ -699,29 +809,25 @@ export function GoalsCard(props: {
                       <button
                         type="button"
                         onClick={() => onSetStatus(goal.id, 'active')}
-                        className="btn-press h-7 px-2.5 rounded-[var(--radius-ctrl)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        className="emil-press h-7 px-2.5 rounded-[var(--radius-ctrl)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Play size={11} strokeWidth={2} />
                         <span>Start</span>
                       </button>
 
-                      <div className="row-actions flex items-center gap-0.5">
+                      <div className="emil-row-actions flex items-center gap-0.5">
                         <button
                           type="button"
                           aria-label={`Edit "${goal.title}"`}
                           onClick={() => beginEdit(goal)}
-                          className="btn-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
+                          className="emil-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] inline-flex items-center justify-center cursor-pointer"
                         >
-                          <Pencil size={12.5} strokeWidth={1.5} />
+                          <Pencil size={12.5} strokeWidth={1.55} />
                         </button>
-                        <button
-                          type="button"
-                          aria-label={`Delete "${goal.title}"`}
-                          onClick={() => onDelete(goal.id)}
-                          className="btn-press h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--rose)] hover:bg-[var(--rose-soft)] inline-flex items-center justify-center cursor-pointer"
-                        >
-                          <Trash2 size={13} strokeWidth={1.5} />
-                        </button>
+                        <HoldToDeleteButton
+                          label={goal.title}
+                          onDelete={() => onDelete(goal.id)}
+                        />
                       </div>
                     </div>
                   </li>
@@ -736,8 +842,7 @@ export function GoalsCard(props: {
               return (
                 <li
                   key={goal.id}
-                  data-goal-row=""
-                  className="group rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/45 px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-[var(--bg-elevated)]/65 transition-[background-color] duration-150"
+                  className="emil-row px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-[var(--bg-elevated)]/40 transition-[background-color] duration-150"
                 >
                   <div className="min-w-0 flex-1">
                     <span className="block text-[13px] font-medium text-[var(--text-secondary)] truncate">
@@ -753,20 +858,18 @@ export function GoalsCard(props: {
                       type="button"
                       onClick={() => onSetStatus(goal.id, 'active')}
                       aria-label={`Reopen "${goal.title}"`}
-                      className="btn-press h-7 px-2 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
+                      className="emil-press h-7 px-2 rounded-[var(--radius-ctrl)] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
                     >
                       <RotateCcw size={11} strokeWidth={1.75} />
                       <span>Reopen</span>
                     </button>
 
-                    <button
-                      type="button"
-                      aria-label={`Delete "${goal.title}"`}
-                      onClick={() => onDelete(goal.id)}
-                      className="btn-press row-actions h-6 w-6 rounded-[var(--radius-ctrl)] text-[var(--text-muted)] hover:text-[var(--rose)] hover:bg-[var(--rose-soft)] inline-flex items-center justify-center cursor-pointer"
-                    >
-                      <Trash2 size={13} strokeWidth={1.5} />
-                    </button>
+                    <div className="emil-row-actions">
+                      <HoldToDeleteButton
+                        label={goal.title}
+                        onDelete={() => onDelete(goal.id)}
+                      />
+                    </div>
                   </div>
                 </li>
               );

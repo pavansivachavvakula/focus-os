@@ -2,6 +2,7 @@ export type Priority = 'low' | 'medium' | 'high';
 export type GoalStatus = 'active' | 'up_next' | 'completed';
 export type PomodoroMode = 'focus' | 'short_break' | 'long_break';
 export type ThemeMode = 'dark' | 'light';
+export type AppView = 'overview' | 'tasks' | 'exams' | 'goals' | 'timer';
 
 export interface Task {
   id: string;
@@ -9,6 +10,8 @@ export interface Task {
   priority: Priority;
   completed: boolean;
   createdAt: number;
+  dueDate?: string; // YYYY-MM-DD local
+  notes?: string;
 }
 
 export interface Exam {
